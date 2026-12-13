@@ -6,7 +6,32 @@ public static class ProtocolConstants
 {
     public const string CurrentProtocolVersion = "1.0.0";
     public const int DefaultCompanionPort = 42842;
+    public const int DefaultBridgePort = 8742;
     public const int MaxChunkSize = 1024 * 1024; // 1 MB chunk
+}
+
+public static class BridgeMessageTypes
+{
+    public const ushort HandshakeRequest = 0x0001;
+    public const ushort HandshakeResponse = 0x0002;
+    public const ushort PairingRequest = 0x0003;
+    public const ushort PairingResponse = 0x0004;
+    public const ushort CapabilityReport = 0x0010;
+    public const ushort StartBackup = 0x0020;
+    public const ushort StartBackupAck = 0x0021;
+    public const ushort CancelBackup = 0x0022;
+    public const ushort ItemHeader = 0x0030;
+    public const ushort ChunkData = 0x0031;
+    public const ushort ChunkAck = 0x0032;
+    public const ushort ItemEnd = 0x0033;
+    public const ushort SessionComplete = 0x0040;
+    public const ushort RestoreStart = 0x0050;
+    public const ushort RestoreItemHeader = 0x0051;
+    public const ushort RestoreChunkData = 0x0052;
+    public const ushort RestoreChunkAck = 0x0053;
+    public const ushort RestoreItemEnd = 0x0054;
+    public const ushort RestoreComplete = 0x0055;
+    public const ushort Error = 0x00FF;
 }
 
 public sealed record MessageEnvelope

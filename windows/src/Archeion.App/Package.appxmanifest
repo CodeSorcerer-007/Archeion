@@ -16,8 +16,8 @@
   <mp:PhoneIdentity PhoneProductId="2263F4E8-8C1B-4B9F-8F2D-0C46E87136E9" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
-    <DisplayName>Archeion.App</DisplayName>
-    <PublisherDisplayName>AppPublisher</PublisherDisplayName>
+    <DisplayName>ARCHEION</DisplayName>
+    <PublisherDisplayName>ARCHEION</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 
@@ -35,8 +35,8 @@
       Executable="$targetnametoken$.exe"
       EntryPoint="$targetentrypoint$">
       <uap:VisualElements
-        DisplayName="Archeion.App"
-        Description="Archeion.App"
+        DisplayName="ARCHEION"
+        Description="Private Local-First Android Backup, Snapshot &amp; Verification Vault"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">

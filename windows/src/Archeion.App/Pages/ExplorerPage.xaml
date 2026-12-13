@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8" ?>
 <Page
     x:Class="Archeion_App.Pages.ExplorerPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -7,42 +6,152 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ScrollViewer Padding="24,16,24,24">
-        <StackPanel Spacing="20" MaxWidth="1000" HorizontalAlignment="Left">
+    <ScrollViewer Padding="28">
+        <StackPanel Spacing="18">
             <StackPanel Spacing="4">
-                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Backup Explorer" FontWeight="SemiBold" />
-                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           Text="Offline browsing and selective export for backed up items." />
+                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Offline Backup Explorer" />
+                <TextBlock
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="Browse historical snapshots without connecting the phone, inspect SHA-256 provenance, preview content, and export individual files."
+                    TextWrapping="Wrap" />
             </StackPanel>
 
-            <Grid ColumnSpacing="12">
+            <Border Padding="12,10" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <TextBlock x:Name="ExplorerStatusText" AutomationProperties.AutomationId="ExplorerStatusText" Text="Ready" TextWrapping="Wrap" />
+            </Border>
+
+            <!-- Filters -->
+            <Border Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.4*" />
+                        <ColumnDefinition Width="200" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <ComboBox
+                        x:Name="SnapshotComboBox"
+                        AutomationProperties.AutomationId="ExplorerSnapshotComboBox"
+                        HorizontalAlignment="Stretch"
+                        Header="Snapshot"
+                        SelectionChanged="SnapshotComboBox_SelectionChanged">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Title}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <ComboBox
+                        x:Name="CategoryComboBox"
+                        AutomationProperties.AutomationId="ExplorerCategoryComboBox"
+                        Grid.Column="1"
+                        HorizontalAlignment="Stretch"
+                        Header="Category"
+                        SelectionChanged="CategoryComboBox_SelectionChanged">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <TextBox
+                        x:Name="SearchBox"
+                        AutomationProperties.AutomationId="ExplorerSearchBox"
+                        Grid.Column="2"
+                        Header="Search Path / Hash / Provider"
+                        PlaceholderText="Type to filter..." />
+
+                    <Button
+                        x:Name="ApplyFilterButton"
+                        AutomationProperties.AutomationId="ExplorerApplyFilterButton"
+                        Grid.Column="3"
+                        VerticalAlignment="Bottom"
+                        Click="ApplyFilterButton_Click"
+                        Content="Search / Reload"
+                        Style="{StaticResource AccentButtonStyle}" />
+                </Grid>
+            </Border>
+
+            <!-- Master-Detail Explorer -->
+            <Grid ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="1.1*" />
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="TxtSearch" PlaceholderText="Search by logical path or file name..." />
-                <Button Grid.Column="1" x:Name="BtnSearch" Content="Search" Click="BtnSearch_Click" />
-            </Grid>
 
-            <TextBlock x:Name="TxtStatus" Text="Ready to explore." Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Border Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                    <StackPanel Spacing="10">
+                        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Snapshot Contents" />
+                        <ListView
+                            x:Name="ExplorerItemsListView"
+                            AutomationProperties.AutomationId="ExplorerItemsListView"
+                            MaxHeight="440"
+                            SelectionChanged="ExplorerItemsListView_SelectionChanged"
+                            SelectionMode="Single">
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Padding="0,6" Spacing="2">
+                                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{Binding LogicalPath}" TextWrapping="Wrap" />
+                                        <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{Binding Subtitle}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </StackPanel>
+                </Border>
 
-            <ListView x:Name="ListItems" Height="400"
-                      BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" CornerRadius="8">
-                <ListView.ItemTemplate>
-                    <DataTemplate>
-                        <Grid Padding="8" ColumnSpacing="16">
+                <Border Grid.Column="1" Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                    <StackPanel Spacing="12">
+                        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Item Provenance &amp; Preview" />
+                        <TextBlock
+                            x:Name="InspectorDetailsText"
+                            AutomationProperties.AutomationId="ExplorerInspectorDetailsText"
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            IsTextSelectionEnabled="True"
+                            Text="Select any snapshot item to inspect SHA-256 provenance."
+                            TextWrapping="Wrap" />
+
+                        <Image
+                            x:Name="PreviewImage"
+                            MaxHeight="220"
+                            Stretch="Uniform"
+                            Visibility="Collapsed" />
+
+                        <TextBox
+                            x:Name="PreviewContentBox"
+                            AutomationProperties.AutomationId="ExplorerPreviewContentBox"
+                            Height="220"
+                            AcceptsReturn="True"
+                            IsReadOnly="True"
+                            ScrollViewer.VerticalScrollBarVisibility="Auto"
+                            TextWrapping="Wrap" />
+
+                        <Grid ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding Category}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Text="{Binding LogicalPath}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="2" Text="{Binding SizeBytes}" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBox
+                                x:Name="ExportPathBox"
+                                AutomationProperties.AutomationId="ExplorerExportPathBox"
+                                Header="Export File Destination"
+                                PlaceholderText="Choose destination file path..." />
+                            <Button
+                                x:Name="ExportItemButton"
+                                AutomationProperties.AutomationId="ExplorerExportItemButton"
+                                Grid.Column="1"
+                                VerticalAlignment="Bottom"
+                                Click="ExportItemButton_Click"
+                                Content="Export Selected Item"
+                                Style="{StaticResource AccentButtonStyle}" />
                         </Grid>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </StackPanel>
     </ScrollViewer>
 </Page>

@@ -5,23 +5,54 @@ using Microsoft.Data.Sqlite;
 
 namespace Archeion.Persistence;
 
+public sealed record JobEventRecord(
+    Guid Id,
+    string JobId,
+    string JobType,
+    Guid? DeviceId,
+    string Status,
+    string Message,
+    long TotalItems,
+    long TotalBytes,
+    long DurationMs,
+    DateTimeOffset CreatedAtUtc
+);
+
+public sealed record RepositoryStats(
+    int DeviceCount,
+    int SnapshotCount,
+    long TotalLogicalBytes,
+    long UniqueStoredBytes,
+    int TrackedObjectCount
+);
+
 public interface IRepositoryStore
 {
     Task InitializeRepositoryAsync(RepositoryMetadata metadata, CancellationToken cancellationToken = default);
     Task<RepositoryMetadata?> GetRepositoryMetadataAsync(CancellationToken cancellationToken = default);
     Task UpdateLastOpenedAsync(Guid repositoryId, DateTimeOffset openedAt, CancellationToken cancellationToken = default);
+    Task UpdateRepositoryEncryptionModeAsync(Guid repositoryId, EncryptionMode mode, CancellationToken cancellationToken = default);
     Task RegisterOrUpdateDeviceAsync(DeviceRecord device, CancellationToken cancellationToken = default);
     Task<DeviceRecord?> GetDeviceAsync(Guid deviceId, CancellationToken cancellationToken = default);
-    Task<List<DeviceRecord>> GetAllDevicesAsync(CancellationToken cancellationToken = default);
+    Task<List<DeviceRecord>> GetAllDevicesAsync(bool includeArchived = false, CancellationToken cancellationToken = default);
+    Task UpdateDeviceProfileAsync(Guid deviceId, string displayName, string? notes, CancellationToken cancellationToken = default);
+    Task ArchiveDeviceAsync(Guid deviceId, CancellationToken cancellationToken = default);
     Task SaveCapabilityAssessmentAsync(CapabilityAssessment assessment, CancellationToken cancellationToken = default);
     Task<CapabilityAssessment?> GetLatestCapabilityAssessmentAsync(Guid deviceId, CancellationToken cancellationToken = default);
     Task SaveSnapshotAsync(SnapshotRecord snapshot, CancellationToken cancellationToken = default);
     Task<SnapshotRecord?> GetSnapshotAsync(Guid snapshotId, CancellationToken cancellationToken = default);
     Task<List<SnapshotRecord>> GetSnapshotsForDeviceAsync(Guid deviceId, CancellationToken cancellationToken = default);
+    Task<List<SnapshotRecord>> GetAllSnapshotsAsync(CancellationToken cancellationToken = default);
     Task<List<BackupItemRecord>> GetBackupItemsAsync(Guid snapshotId, CancellationToken cancellationToken = default);
     Task UpdateSnapshotVerificationAsync(Guid snapshotId, VerificationStatus status, CancellationToken cancellationToken = default);
+    Task<List<string>> DeleteSnapshotAndDereferenceObjectsAsync(Guid snapshotId, CancellationToken cancellationToken = default);
+    Task DeleteObjectRecordAsync(string objectId, CancellationToken cancellationToken = default);
+    Task<List<string>> GetUnreferencedObjectIdsAsync(CancellationToken cancellationToken = default);
     Task RecordObjectReferenceAsync(string objectId, long sizeBytes, EncryptionMode mode, CancellationToken cancellationToken = default);
     Task<List<string>> GetAllTrackedObjectIdsAsync(CancellationToken cancellationToken = default);
+    Task<RepositoryStats> GetRepositoryStatsAsync(CancellationToken cancellationToken = default);
+    Task RecordJobEventAsync(JobEventRecord jobEvent, CancellationToken cancellationToken = default);
+    Task<List<JobEventRecord>> GetJobEventsAsync(int limit = 100, CancellationToken cancellationToken = default);
 }
 
 public sealed class RepositoryStore : IRepositoryStore
@@ -38,8 +69,14 @@ public sealed class RepositoryStore : IRepositoryStore
         using var conn = _connectionFactory.CreateConnection();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = @"
-            INSERT OR REPLACE INTO repositories (id, format_version, display_name, root_path, encryption_mode, created_at_utc, last_opened_at_utc)
-            VALUES ($id, $format_version, $display_name, $root_path, $encryption_mode, $created_at_utc, $last_opened_at_utc);
+            INSERT INTO repositories (id, format_version, display_name, root_path, encryption_mode, created_at_utc, last_opened_at_utc)
+            VALUES ($id, $format_version, $display_name, $root_path, $encryption_mode, $created_at_utc, $last_opened_at_utc)
+            ON CONFLICT(id) DO UPDATE SET
+                format_version = excluded.format_version,
+                display_name = excluded.display_name,
+                root_path = excluded.root_path,
+                encryption_mode = excluded.encryption_mode,
+                last_opened_at_utc = excluded.last_opened_at_utc;
         ";
         cmd.Parameters.AddWithValue("$id", metadata.RepositoryId.ToString());
         cmd.Parameters.AddWithValue("$format_version", metadata.FormatVersion);
@@ -83,6 +120,16 @@ public sealed class RepositoryStore : IRepositoryStore
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    public async Task UpdateRepositoryEncryptionModeAsync(Guid repositoryId, EncryptionMode mode, CancellationToken cancellationToken = default)
+    {
+        using var conn = _connectionFactory.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE repositories SET encryption_mode = $mode WHERE id = $id;";
+        cmd.Parameters.AddWithValue("$id", repositoryId.ToString());
+        cmd.Parameters.AddWithValue("$mode", (int)mode);
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     public async Task RegisterOrUpdateDeviceAsync(DeviceRecord device, CancellationToken cancellationToken = default)
     {
         using var conn = _connectionFactory.CreateConnection();
@@ -91,15 +138,15 @@ public sealed class RepositoryStore : IRepositoryStore
             INSERT INTO devices (
                 id, display_name, manufacturer, brand, model, model_code, product, codename,
                 android_version, api_level, build_fingerprint, security_patch, identity_confidence,
-                first_seen_utc, last_seen_utc, device_state, notes
+                first_seen_utc, last_seen_utc, device_state, notes, is_archived
             )
             VALUES (
                 $id, $display_name, $manufacturer, $brand, $model, $model_code, $product, $codename,
                 $android_version, $api_level, $build_fingerprint, $security_patch, $identity_confidence,
-                $first_seen_utc, $last_seen_utc, $device_state, $notes
+                $first_seen_utc, $last_seen_utc, $device_state, $notes, 0
             )
             ON CONFLICT(id) DO UPDATE SET
-                display_name = excluded.display_name,
+                display_name = CASE WHEN devices.display_name = '' THEN excluded.display_name ELSE devices.display_name END,
                 android_version = excluded.android_version,
                 api_level = excluded.api_level,
                 build_fingerprint = excluded.build_fingerprint,
@@ -107,7 +154,8 @@ public sealed class RepositoryStore : IRepositoryStore
                 identity_confidence = excluded.identity_confidence,
                 last_seen_utc = excluded.last_seen_utc,
                 device_state = excluded.device_state,
-                notes = excluded.notes;
+                notes = COALESCE(devices.notes, excluded.notes),
+                is_archived = 0;
         ";
         cmd.Parameters.AddWithValue("$id", device.Id.ToString());
         cmd.Parameters.AddWithValue("$display_name", device.DisplayName);
@@ -143,12 +191,14 @@ public sealed class RepositoryStore : IRepositoryStore
         return ReadDeviceRecord(reader);
     }
 
-    public async Task<List<DeviceRecord>> GetAllDevicesAsync(CancellationToken cancellationToken = default)
+    public async Task<List<DeviceRecord>> GetAllDevicesAsync(bool includeArchived = false, CancellationToken cancellationToken = default)
     {
         var list = new List<DeviceRecord>();
         using var conn = _connectionFactory.CreateConnection();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT id, display_name, manufacturer, brand, model, model_code, product, codename, android_version, api_level, build_fingerprint, security_patch, identity_confidence, first_seen_utc, last_seen_utc, device_state, notes FROM devices ORDER BY last_seen_utc DESC;";
+        cmd.CommandText = includeArchived
+            ? "SELECT id, display_name, manufacturer, brand, model, model_code, product, codename, android_version, api_level, build_fingerprint, security_patch, identity_confidence, first_seen_utc, last_seen_utc, device_state, notes FROM devices ORDER BY last_seen_utc DESC;"
+            : "SELECT id, display_name, manufacturer, brand, model, model_code, product, codename, android_version, api_level, build_fingerprint, security_patch, identity_confidence, first_seen_utc, last_seen_utc, device_state, notes FROM devices WHERE is_archived = 0 ORDER BY last_seen_utc DESC;";
 
         using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
@@ -157,6 +207,26 @@ public sealed class RepositoryStore : IRepositoryStore
         }
 
         return list;
+    }
+
+    public async Task UpdateDeviceProfileAsync(Guid deviceId, string displayName, string? notes, CancellationToken cancellationToken = default)
+    {
+        using var conn = _connectionFactory.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE devices SET display_name = $name, notes = $notes WHERE id = $id;";
+        cmd.Parameters.AddWithValue("$id", deviceId.ToString());
+        cmd.Parameters.AddWithValue("$name", displayName);
+        cmd.Parameters.AddWithValue("$notes", (object?)notes ?? DBNull.Value);
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task ArchiveDeviceAsync(Guid deviceId, CancellationToken cancellationToken = default)
+    {
+        using var conn = _connectionFactory.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE devices SET is_archived = 1 WHERE id = $id;";
+        cmd.Parameters.AddWithValue("$id", deviceId.ToString());
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 
     public async Task SaveCapabilityAssessmentAsync(CapabilityAssessment assessment, CancellationToken cancellationToken = default)
@@ -274,6 +344,10 @@ public sealed class RepositoryStore : IRepositoryStore
 
         var items = await GetBackupItemsAsync(snapshot.Id, cancellationToken);
         snapshot.Items.AddRange(items);
+        foreach (var cat in items.Select(i => i.Category).Distinct().OrderBy(c => c))
+        {
+            snapshot.IncludedCategories.Add(cat);
+        }
         return snapshot;
     }
 
@@ -288,23 +362,63 @@ public sealed class RepositoryStore : IRepositoryStore
         using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
-            list.Add(new SnapshotRecord
-            {
-                Id = Guid.Parse(reader.GetString(0)),
-                DeviceId = Guid.Parse(reader.GetString(1)),
-                RepositoryId = Guid.Parse(reader.GetString(2)),
-                ParentSnapshotId = reader.IsDBNull(3) ? null : Guid.Parse(reader.GetString(3)),
-                CreatedAtUtc = DateTimeOffset.Parse(reader.GetString(4)),
-                State = (SnapshotState)reader.GetInt32(5),
-                TotalBytes = reader.GetInt64(6),
-                TotalItems = reader.GetInt64(7),
-                ManifestObjectId = reader.GetString(8),
-                VerificationStatus = (VerificationStatus)reader.GetInt32(9)
-            });
+            list.Add(ReadSnapshotHeader(reader));
         }
 
+        await PopulateSnapshotCategoriesAsync(conn, list, cancellationToken);
         return list;
     }
+
+    public async Task<List<SnapshotRecord>> GetAllSnapshotsAsync(CancellationToken cancellationToken = default)
+    {
+        var list = new List<SnapshotRecord>();
+        using var conn = _connectionFactory.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT id, device_id, repository_id, parent_snapshot_id, created_at_utc, state, total_bytes, total_items, manifest_object_id, verification_status FROM snapshots ORDER BY created_at_utc DESC;";
+
+        using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            list.Add(ReadSnapshotHeader(reader));
+        }
+
+        await PopulateSnapshotCategoriesAsync(conn, list, cancellationToken);
+        return list;
+    }
+
+    private static async Task PopulateSnapshotCategoriesAsync(SqliteConnection conn, List<SnapshotRecord> snapshots, CancellationToken cancellationToken)
+    {
+        if (snapshots.Count == 0) return;
+        var byId = snapshots.ToDictionary(s => s.Id);
+        using var catCmd = conn.CreateCommand();
+        catCmd.CommandText = "SELECT DISTINCT snapshot_id, category FROM backup_items ORDER BY category;";
+        using var catReader = await catCmd.ExecuteReaderAsync(cancellationToken);
+        while (await catReader.ReadAsync(cancellationToken))
+        {
+            if (Guid.TryParse(catReader.GetString(0), out var sid) && byId.TryGetValue(sid, out var snap))
+            {
+                var cat = (BackupCategory)catReader.GetInt32(1);
+                if (!snap.IncludedCategories.Contains(cat))
+                {
+                    snap.IncludedCategories.Add(cat);
+                }
+            }
+        }
+    }
+
+    private static SnapshotRecord ReadSnapshotHeader(SqliteDataReader reader) => new()
+    {
+        Id = Guid.Parse(reader.GetString(0)),
+        DeviceId = Guid.Parse(reader.GetString(1)),
+        RepositoryId = Guid.Parse(reader.GetString(2)),
+        ParentSnapshotId = reader.IsDBNull(3) ? null : Guid.Parse(reader.GetString(3)),
+        CreatedAtUtc = DateTimeOffset.Parse(reader.GetString(4)),
+        State = (SnapshotState)reader.GetInt32(5),
+        TotalBytes = reader.GetInt64(6),
+        TotalItems = reader.GetInt64(7),
+        ManifestObjectId = reader.GetString(8),
+        VerificationStatus = (VerificationStatus)reader.GetInt32(9)
+    };
 
     public async Task<List<BackupItemRecord>> GetBackupItemsAsync(Guid snapshotId, CancellationToken cancellationToken = default)
     {
@@ -370,6 +484,173 @@ public sealed class RepositoryStore : IRepositoryStore
         while (await reader.ReadAsync(cancellationToken))
         {
             list.Add(reader.GetString(0));
+        }
+
+        return list;
+    }
+
+    public async Task<List<string>> DeleteSnapshotAndDereferenceObjectsAsync(Guid snapshotId, CancellationToken cancellationToken = default)
+    {
+        var unreferenced = new List<string>();
+        using var conn = _connectionFactory.CreateConnection();
+        using var tx = conn.BeginTransaction();
+
+        var referencedIds = new List<string>();
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = "SELECT manifest_object_id FROM snapshots WHERE id = $id;";
+            cmd.Parameters.AddWithValue("$id", snapshotId.ToString());
+            var manifestObj = await cmd.ExecuteScalarAsync(cancellationToken) as string;
+            if (!string.IsNullOrWhiteSpace(manifestObj))
+            {
+                referencedIds.Add(manifestObj);
+            }
+        }
+
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = "SELECT object_id FROM backup_items WHERE snapshot_id = $id;";
+            cmd.Parameters.AddWithValue("$id", snapshotId.ToString());
+            using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                referencedIds.Add(reader.GetString(0));
+            }
+        }
+
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = "DELETE FROM snapshots WHERE id = $id;";
+            cmd.Parameters.AddWithValue("$id", snapshotId.ToString());
+            await cmd.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        foreach (var objId in referencedIds)
+        {
+            using var decCmd = conn.CreateCommand();
+            decCmd.Transaction = tx;
+            decCmd.CommandText = "UPDATE objects SET reference_count = reference_count - 1 WHERE object_id = $obj;";
+            decCmd.Parameters.AddWithValue("$obj", objId);
+            await decCmd.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        using (var selCmd = conn.CreateCommand())
+        {
+            selCmd.Transaction = tx;
+            selCmd.CommandText = "SELECT object_id FROM objects WHERE reference_count <= 0;";
+            using var reader = await selCmd.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                unreferenced.Add(reader.GetString(0));
+            }
+        }
+
+        tx.Commit();
+        return unreferenced;
+    }
+
+    public async Task<List<string>> GetUnreferencedObjectIdsAsync(CancellationToken cancellationToken = default)
+    {
+        var list = new List<string>();
+        using var conn = _connectionFactory.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT o.object_id FROM objects o
+            WHERE o.reference_count <= 0
+               OR (o.object_id NOT IN (SELECT object_id FROM backup_items)
+                   AND o.object_id NOT IN (SELECT manifest_object_id FROM snapshots));
+        ";
+        using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            list.Add(reader.GetString(0));
+        }
+        return list;
+    }
+
+    public async Task DeleteObjectRecordAsync(string objectId, CancellationToken cancellationToken = default)
+    {
+        using var conn = _connectionFactory.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "DELETE FROM objects WHERE object_id = $obj;";
+        cmd.Parameters.AddWithValue("$obj", objectId);
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<RepositoryStats> GetRepositoryStatsAsync(CancellationToken cancellationToken = default)
+    {
+        using var conn = _connectionFactory.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT
+                (SELECT COUNT(*) FROM devices WHERE is_archived = 0),
+                (SELECT COUNT(*) FROM snapshots),
+                (SELECT COALESCE(SUM(total_bytes), 0) FROM snapshots),
+                (SELECT COALESCE(SUM(size_bytes), 0) FROM objects),
+                (SELECT COUNT(*) FROM objects);
+        ";
+        using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+        {
+            return new RepositoryStats(0, 0, 0, 0, 0);
+        }
+
+        return new RepositoryStats(
+            DeviceCount: reader.GetInt32(0),
+            SnapshotCount: reader.GetInt32(1),
+            TotalLogicalBytes: reader.GetInt64(2),
+            UniqueStoredBytes: reader.GetInt64(3),
+            TrackedObjectCount: reader.GetInt32(4)
+        );
+    }
+
+    public async Task RecordJobEventAsync(JobEventRecord jobEvent, CancellationToken cancellationToken = default)
+    {
+        using var conn = _connectionFactory.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            INSERT INTO job_events (id, job_id, job_type, device_id, status, message, total_items, total_bytes, duration_ms, created_at_utc)
+            VALUES ($id, $job_id, $job_type, $device_id, $status, $message, $total_items, $total_bytes, $duration_ms, $created_at_utc);
+        ";
+        cmd.Parameters.AddWithValue("$id", jobEvent.Id.ToString());
+        cmd.Parameters.AddWithValue("$job_id", jobEvent.JobId);
+        cmd.Parameters.AddWithValue("$job_type", jobEvent.JobType);
+        cmd.Parameters.AddWithValue("$device_id", (object?)jobEvent.DeviceId?.ToString() ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$status", jobEvent.Status);
+        cmd.Parameters.AddWithValue("$message", jobEvent.Message);
+        cmd.Parameters.AddWithValue("$total_items", jobEvent.TotalItems);
+        cmd.Parameters.AddWithValue("$total_bytes", jobEvent.TotalBytes);
+        cmd.Parameters.AddWithValue("$duration_ms", jobEvent.DurationMs);
+        cmd.Parameters.AddWithValue("$created_at_utc", jobEvent.CreatedAtUtc.ToString("o"));
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<List<JobEventRecord>> GetJobEventsAsync(int limit = 100, CancellationToken cancellationToken = default)
+    {
+        var list = new List<JobEventRecord>();
+        using var conn = _connectionFactory.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT id, job_id, job_type, device_id, status, message, total_items, total_bytes, duration_ms, created_at_utc FROM job_events ORDER BY created_at_utc DESC LIMIT $limit;";
+        cmd.Parameters.AddWithValue("$limit", limit);
+
+        using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            list.Add(new JobEventRecord(
+                Id: Guid.Parse(reader.GetString(0)),
+                JobId: reader.GetString(1),
+                JobType: reader.GetString(2),
+                DeviceId: reader.IsDBNull(3) ? null : Guid.Parse(reader.GetString(3)),
+                Status: reader.GetString(4),
+                Message: reader.GetString(5),
+                TotalItems: reader.GetInt64(6),
+                TotalBytes: reader.GetInt64(7),
+                DurationMs: reader.GetInt64(8),
+                CreatedAtUtc: DateTimeOffset.Parse(reader.GetString(9))
+            ));
         }
 
         return list;

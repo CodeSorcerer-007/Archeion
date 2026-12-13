@@ -78,10 +78,18 @@ public sealed class BackupCoordinator : IBackupCoordinator
             // Stage 2: Enumeration
             progress?.Report(new BackupProgressReport("Enumeration", "Enumerating accessible categories...", BackupCategory.DeviceIdentity, 0, 0, 0, 0));
             var sourceItems = await dataSource.EnumerateItemsAsync(plan, cancellationToken);
+
+            // Filter by plan exclusions (substring or glob suffix)
+            if (plan.Exclusions.Count > 0)
+            {
+                sourceItems = sourceItems.Where(i => !MatchesExclusion(i.LogicalPath, plan.Exclusions)).ToList();
+            }
+
             var totalBytes = sourceItems.Sum(i => i.SizeBytes);
             var totalItems = sourceItems.Count;
 
             var collectedBackupItems = new List<BackupItemRecord>();
+            var warnings = new List<string>();
             long processedBytes = 0;
             long processedItems = 0;
 
@@ -100,43 +108,57 @@ public sealed class BackupCoordinator : IBackupCoordinator
                     TotalItems: totalItems
                 ));
 
-                // Safe path validation
-                var storagePath = new StoragePath(item.LogicalPath);
-
-                await using var contentStream = await dataSource.OpenReadStreamAsync(item, cancellationToken);
-                var objectHash = await _objectStore.PutAsync(contentStream, jobId, encryptionKey, cancellationToken: cancellationToken);
-
-                var backupItem = new BackupItemRecord
+                try
                 {
-                    Id = Guid.NewGuid(),
-                    SnapshotId = snapshotId,
-                    Category = item.Category,
-                    LogicalPath = storagePath.NormalizedPath,
-                    ObjectId = objectHash.Value,
-                    SizeBytes = item.SizeBytes,
-                    Sha256 = objectHash.Value,
-                    SourceProvider = item.SourceProvider,
-                    LastModifiedUtc = item.LastModifiedUtc
-                };
+                    // Safe path validation
+                    var storagePath = new StoragePath(item.LogicalPath);
 
-                collectedBackupItems.Add(backupItem);
-                await _repositoryStore.RecordObjectReferenceAsync(objectHash.Value, item.SizeBytes, repoMeta.EncryptionMode, cancellationToken);
+                    await using var contentStream = await dataSource.OpenReadStreamAsync(item, cancellationToken);
+                    var actualSize = contentStream.CanSeek ? contentStream.Length : item.SizeBytes;
+                    var objectHash = await _objectStore.PutAsync(contentStream, jobId, encryptionKey, cancellationToken: cancellationToken);
 
-                processedBytes += item.SizeBytes;
-                processedItems++;
+                    var backupItem = new BackupItemRecord
+                    {
+                        Id = Guid.NewGuid(),
+                        SnapshotId = snapshotId,
+                        Category = item.Category,
+                        LogicalPath = storagePath.NormalizedPath,
+                        ObjectId = objectHash.Value,
+                        SizeBytes = actualSize,
+                        Sha256 = objectHash.Value,
+                        SourceProvider = item.SourceProvider,
+                        LastModifiedUtc = item.LastModifiedUtc
+                    };
+
+                    collectedBackupItems.Add(backupItem);
+                    await _repositoryStore.RecordObjectReferenceAsync(objectHash.Value, actualSize, repoMeta.EncryptionMode, cancellationToken);
+
+                    processedBytes += actualSize;
+                    processedItems++;
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    warnings.Add($"Skipped '{item.LogicalPath}': {ex.Message}");
+                }
             }
 
             // Stage 5 & 6: Manifest Generation & Atomic Commit
             progress?.Report(new BackupProgressReport("Committing", "Writing snapshot manifest and database index...", BackupCategory.DeviceIdentity, processedBytes, totalBytes, processedItems, totalItems));
 
+            var finalState = warnings.Count > 0 ? SnapshotState.Partial : SnapshotState.Completed;
             var manifestDto = new SnapshotManifestDto
             {
                 SchemaVersion = "1.0.0",
                 SnapshotId = snapshotId,
                 DeviceId = plan.DeviceId,
                 RepositoryId = plan.RepositoryId,
+                ParentSnapshotId = plan.ParentSnapshotId,
                 CreatedAtUtc = DateTimeOffset.UtcNow,
-                State = SnapshotState.Completed,
+                State = finalState,
                 TotalBytes = processedBytes,
                 TotalItems = processedItems,
                 Categories = plan.SelectedCategories.ToList(),
@@ -159,24 +181,42 @@ public sealed class BackupCoordinator : IBackupCoordinator
                 var manifestHash = await _objectStore.PutAsync(manifestStream, jobId, encryptionKey, cancellationToken: cancellationToken);
                 await _repositoryStore.RecordObjectReferenceAsync(manifestHash.Value, manifestStream.Length, repoMeta.EncryptionMode, cancellationToken);
 
-                // Write manifest.json to device snapshot folder for direct portable inspection
+                // Write manifest.json and report.json to device snapshot folder
                 var deviceSnapshotDir = Path.Combine(_repositoryRoot, "devices", plan.DeviceId.ToString(), "snapshots", snapshotId.ToString());
                 Directory.CreateDirectory(deviceSnapshotDir);
                 await File.WriteAllTextAsync(Path.Combine(deviceSnapshotDir, "manifest.json"), manifestJson, cancellationToken);
+
+                var reportObj = new
+                {
+                    snapshotId,
+                    deviceId = plan.DeviceId,
+                    parentSnapshotId = plan.ParentSnapshotId,
+                    state = finalState.ToString(),
+                    createdAtUtc = manifestDto.CreatedAtUtc,
+                    totalItems = processedItems,
+                    totalBytes = processedBytes,
+                    warnings
+                };
+                await File.WriteAllTextAsync(
+                    Path.Combine(deviceSnapshotDir, "report.json"),
+                    JsonSerializer.Serialize(reportObj, new JsonSerializerOptions { WriteIndented = true }),
+                    cancellationToken);
 
                 var snapshotRecord = new SnapshotRecord
                 {
                     Id = snapshotId,
                     DeviceId = plan.DeviceId,
                     RepositoryId = plan.RepositoryId,
-                    CreatedAtUtc = DateTimeOffset.UtcNow,
-                    State = SnapshotState.Completed,
+                    ParentSnapshotId = plan.ParentSnapshotId,
+                    CreatedAtUtc = manifestDto.CreatedAtUtc,
+                    State = finalState,
                     TotalBytes = processedBytes,
                     TotalItems = processedItems,
                     ManifestObjectId = manifestHash.Value,
                     VerificationStatus = VerificationStatus.Verified,
                     IncludedCategories = plan.SelectedCategories.ToList(),
-                    Items = collectedBackupItems
+                    Items = collectedBackupItems,
+                    Warnings = warnings
                 };
 
                 await _repositoryStore.SaveSnapshotAsync(snapshotRecord, cancellationToken);
@@ -184,7 +224,7 @@ public sealed class BackupCoordinator : IBackupCoordinator
                 // Clean staging
                 await _objectStore.CleanupStagingAsync(jobId);
 
-                progress?.Report(new BackupProgressReport("Completed", "Backup completed and verified.", BackupCategory.DeviceIdentity, processedBytes, totalBytes, processedItems, totalItems));
+                progress?.Report(new BackupProgressReport("Completed", warnings.Count > 0 ? $"Backup completed with {warnings.Count} warning(s)." : "Backup completed and verified.", BackupCategory.DeviceIdentity, processedBytes, totalBytes, processedItems, totalItems));
 
                 return snapshotRecord;
             }
@@ -195,5 +235,23 @@ public sealed class BackupCoordinator : IBackupCoordinator
             try { await _objectStore.CleanupStagingAsync(jobId); } catch { /* best effort */ }
             throw;
         }
+    }
+
+    private static bool MatchesExclusion(string logicalPath, List<string> exclusions)
+    {
+        foreach (var raw in exclusions)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            var rule = raw.Trim();
+            if (rule.StartsWith("*.", StringComparison.Ordinal))
+            {
+                if (logicalPath.EndsWith(rule[1..], StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            else if (logicalPath.Contains(rule, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }

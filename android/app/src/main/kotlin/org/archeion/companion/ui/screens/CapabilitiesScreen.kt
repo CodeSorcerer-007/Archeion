@@ -10,7 +10,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.archeion.companion.ui.MainViewModel
@@ -34,7 +33,6 @@ fun CapabilitiesScreen(viewModel: MainViewModel) {
         )
 
         capabilities?.let { cap ->
-            // Supported Categories
             Text("Preservable Categories", style = MaterialTheme.typography.titleMedium)
             for (cat in cap.supportedCategories) {
                 ListItem(
@@ -43,14 +41,18 @@ fun CapabilitiesScreen(viewModel: MainViewModel) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     },
                     supportingContent = {
-                        Text(when (cat) {
-                            "DeviceIdentity" -> "Hardware fingerprint, OEM metadata, OS version"
-                            "Photos" -> "Camera DCIM and external images via MediaStore"
-                            "Videos" -> "Recorded movies and saved video clips"
-                            "Audio" -> "Music, voice recordings, and podcasts"
-                            "Contacts" -> "Personal address book via standard vCard (VCF)"
-                            "Calendar" -> "Scheduled events and recurring rules via iCalendar (ICS)"
-                            "AppInventory" -> "Installed package metadata and extractable base APKs"
+                        Text(when {
+                            cat == "DeviceIdentity" -> "Hardware fingerprint, OEM metadata, OS version"
+                            cat == "Photos" -> "Images via MediaStore preserving relative folders"
+                            cat == "Videos" -> "Recorded movies and saved video clips"
+                            cat == "Audio" -> "Music, voice recordings, and podcasts"
+                            cat.startsWith("Documents") -> "User-selected Documents via SAF folder grants"
+                            cat == "Downloads" -> "MediaStore Downloads & SAF authorized folders"
+                            cat.startsWith("UserFolders") -> "User-selected folders via SAF ACTION_OPEN_DOCUMENT_TREE"
+                            cat == "Contacts" -> "Personal address book via standard vCard 3.0 (VCF)"
+                            cat == "Calendar" -> "Scheduled events and recurring rules via iCalendar (ICS)"
+                            cat == "AppInventory" -> "Installed package metadata JSON catalog"
+                            cat == "Apks" -> "Extractable user-app base APKs (excluding private /data/data)"
                             else -> "Preservable storage category"
                         })
                     }
@@ -59,7 +61,6 @@ fun CapabilitiesScreen(viewModel: MainViewModel) {
 
             HorizontalDivider()
 
-            // Restricted Categories
             Text("Sandbox Restricted Categories", style = MaterialTheme.typography.titleMedium)
             for ((cat, reason) in cap.restrictedCategories) {
                 ListItem(

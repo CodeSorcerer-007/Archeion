@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8" ?>
 <Page
     x:Class="Archeion_App.Pages.SnapshotsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -7,38 +6,159 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ScrollViewer Padding="24,16,24,24">
-        <StackPanel Spacing="20" MaxWidth="900" HorizontalAlignment="Left">
-            <StackPanel Spacing="4">
-                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Backups &amp; Snapshots" FontWeight="SemiBold" />
-                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           Text="Complete snapshot history with verified cryptographic integrity status." />
-            </StackPanel>
+    <ScrollViewer Padding="28">
+        <StackPanel Spacing="18">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="260" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="4">
+                    <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Backups &amp; Snapshots" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="Verify CAS integrity, export/import portable self-contained bundles, enforce retention policies, or open a snapshot in Explorer or Restore."
+                        TextWrapping="Wrap" />
+                </StackPanel>
+                <ComboBox
+                    x:Name="DeviceFilterComboBox"
+                    AutomationProperties.AutomationId="SnapshotsDeviceFilterComboBox"
+                    Grid.Column="1"
+                    Margin="0,0,10,0"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Center"
+                    Header="Filter by Device"
+                    SelectionChanged="DeviceFilterComboBox_SelectionChanged">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding DisplayName}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button
+                    x:Name="RefreshSnapshotsButton"
+                    AutomationProperties.AutomationId="RefreshSnapshotsButton"
+                    Grid.Column="2"
+                    VerticalAlignment="Bottom"
+                    Click="RefreshSnapshotsButton_Click"
+                    Content="Refresh" />
+            </Grid>
 
-            <TextBlock x:Name="TxtStatus" Text="No snapshots found." Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Border Padding="12,10" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <TextBlock
+                    x:Name="SnapshotsStatusText"
+                    AutomationProperties.AutomationId="SnapshotsStatusText"
+                    Text="Ready"
+                    TextWrapping="Wrap" />
+            </Border>
 
-            <ListView x:Name="ListSnapshots" Height="400"
-                      BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" CornerRadius="8">
-                <ListView.ItemTemplate>
-                    <DataTemplate>
-                        <Grid Padding="12" ColumnSpacing="16">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.2*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                    <StackPanel Spacing="10">
+                        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Snapshot History" />
+                        <ListView
+                            x:Name="SnapshotsListView"
+                            AutomationProperties.AutomationId="SnapshotsListView"
+                            MaxHeight="400"
+                            SelectionChanged="SnapshotsListView_SelectionChanged"
+                            SelectionMode="Single">
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Padding="0,6" Spacing="2">
+                                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{Binding Title}" TextWrapping="Wrap" />
+                                        <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{Binding Subtitle}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                    <StackPanel Spacing="12">
+                        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Selected Snapshot Actions" />
+                        <TextBlock
+                            x:Name="SnapshotDetailsText"
+                            AutomationProperties.AutomationId="SnapshotDetailsText"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="Select a snapshot to view details."
+                            TextWrapping="Wrap" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button
+                                x:Name="VerifySnapshotButton"
+                                AutomationProperties.AutomationId="VerifySnapshotButton"
+                                Click="VerifySnapshotButton_Click"
+                                Content="Verify SHA-256"
+                                Style="{StaticResource AccentButtonStyle}" />
+                            <Button
+                                x:Name="ExploreSnapshotButton"
+                                AutomationProperties.AutomationId="ExploreSnapshotButton"
+                                Click="ExploreSnapshotButton_Click"
+                                Content="Open in Explorer" />
+                            <Button
+                                x:Name="RestoreSnapshotButton"
+                                AutomationProperties.AutomationId="RestoreSnapshotButton"
+                                Click="RestoreSnapshotButton_Click"
+                                Content="Restore..." />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button
+                                x:Name="ApplyRetentionButton"
+                                AutomationProperties.AutomationId="ApplyRetentionButton"
+                                Click="ApplyRetentionButton_Click"
+                                Content="Apply Retention Policy" />
+                            <Button
+                                x:Name="DeleteSnapshotButton"
+                                AutomationProperties.AutomationId="DeleteSnapshotButton"
+                                Click="DeleteSnapshotButton_Click"
+                                Content="Delete Snapshot &amp; GC" />
+                        </StackPanel>
+
+                        <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Portable Snapshot Transfer Bundle" />
+                        <Grid ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="220" />
-                                <ColumnDefinition Width="140" />
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="{Binding Id}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding CreatedAtUtc}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
-                            </StackPanel>
-                            <TextBlock Grid.Column="1" Text="{Binding State}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="2" Text="{Binding TotalItems}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="3" Text="{Binding VerificationStatus}" VerticalAlignment="Center" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBox
+                                x:Name="PortableDirBox"
+                                AutomationProperties.AutomationId="SnapshotsPortableDirBox"
+                                Header="Portable Bundle Directory"
+                                PlaceholderText="e.g. D:\Backups\ArcheionPortable" />
+                            <Button
+                                x:Name="BrowsePortableDirButton"
+                                AutomationProperties.AutomationId="BrowsePortableDirButton"
+                                Grid.Column="1"
+                                VerticalAlignment="Bottom"
+                                Click="BrowsePortableDirButton_Click"
+                                Content="Browse..." />
                         </Grid>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button
+                                x:Name="ExportPortableButton"
+                                AutomationProperties.AutomationId="ExportPortableButton"
+                                Click="ExportPortableButton_Click"
+                                Content="Export Portable Bundle" />
+                            <Button
+                                x:Name="ImportPortableButton"
+                                AutomationProperties.AutomationId="ImportPortableButton"
+                                Click="ImportPortableButton_Click"
+                                Content="Import Portable Bundle" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </StackPanel>
     </ScrollViewer>
 </Page>

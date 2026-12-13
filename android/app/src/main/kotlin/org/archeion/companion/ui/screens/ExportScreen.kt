@@ -43,6 +43,7 @@ fun ExportScreen(viewModel: MainViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
+    val safFolders by viewModel.safFolderUris.collectAsState()
 
     var exportStatus by remember { mutableStateOf<String?>(null) }
     var isExporting by remember { mutableStateOf(false) }
@@ -50,6 +51,17 @@ fun ExportScreen(viewModel: MainViewModel) {
 
     val json = remember { Json { prettyPrint = true; encodeDefaults = true } }
 
+    // SAF folder grant launcher for Desktop/Bridge UserFolders & Documents
+    val safGrantLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri: Uri? ->
+        if (treeUri != null) {
+            viewModel.addSafFolderGrant(treeUri)
+            exportStatus = "Authorized SAF folder for backup: ${treeUri.lastPathSegment}"
+        }
+    }
+
+    // SAF directory picker for immediate local export
     val safDirectoryPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { treeUri: Uri? ->
@@ -63,37 +75,25 @@ fun ExportScreen(viewModel: MainViewModel) {
                         val timestamp = System.currentTimeMillis()
                         val archeionDir = rootDoc?.createDirectory("ARCHEION_EXPORT_$timestamp")
 
-                        // 1. Export Contacts VCF
                         val contactsExporter = ContactsVcfExporter(context)
                         val contacts = contactsExporter.readAllContacts()
                         val vcfBytes = contactsExporter.exportToVcf()
-                        val vcfFile = archeionDir?.createFile("text/x-vcard", "contacts.vcf")
-                        vcfFile?.uri?.let { uri ->
-                            context.contentResolver.openOutputStream(uri)?.use { out ->
-                                out.write(vcfBytes)
-                            }
+                        archeionDir?.createFile("text/x-vcard", "contacts.vcf")?.uri?.let { uri ->
+                            context.contentResolver.openOutputStream(uri)?.use { it.write(vcfBytes) }
                         }
 
-                        // 2. Export Calendar ICS
                         val calendarExporter = CalendarIcsExporter(context)
                         val events = calendarExporter.readAllEvents()
                         val icsBytes = calendarExporter.exportToIcs()
-                        val icsFile = archeionDir?.createFile("text/calendar", "calendar.ics")
-                        icsFile?.uri?.let { uri ->
-                            context.contentResolver.openOutputStream(uri)?.use { out ->
-                                out.write(icsBytes)
-                            }
+                        archeionDir?.createFile("text/calendar", "calendar.ics")?.uri?.let { uri ->
+                            context.contentResolver.openOutputStream(uri)?.use { it.write(icsBytes) }
                         }
 
-                        // 3. Export App Inventory JSON
                         val appProvider = AppInventoryProvider(context)
                         val apps = appProvider.enumerateInstalledApps()
                         val appJsonBytes = json.encodeToString(apps).toByteArray(Charsets.UTF_8)
-                        val appFile = archeionDir?.createFile("application/json", "app_inventory.json")
-                        appFile?.uri?.let { uri ->
-                            context.contentResolver.openOutputStream(uri)?.use { out ->
-                                out.write(appJsonBytes)
-                            }
+                        archeionDir?.createFile("application/json", "app_inventory.json")?.uri?.let { uri ->
+                            context.contentResolver.openOutputStream(uri)?.use { it.write(appJsonBytes) }
                         }
 
                         Triple(contacts.size, events.size, apps.size)
@@ -109,6 +109,38 @@ fun ExportScreen(viewModel: MainViewModel) {
         }
     }
 
+    // Local VCF/ICS import launcher
+    val importFilePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { fileUri: Uri? ->
+        if (fileUri != null) {
+            scope.launch {
+                try {
+                    val msg = withContext(Dispatchers.IO) {
+                        val name = DocumentFile.fromSingleUri(context, fileUri)?.name ?: fileUri.toString()
+                        context.contentResolver.openInputStream(fileUri)?.use { inp ->
+                            when {
+                                name.endsWith(".vcf", ignoreCase = true) -> {
+                                    val res = ContactsVcfExporter(context).importVcfDetailed(inp, skipDuplicates = true)
+                                    "Contacts restore complete: ${res.importedCount} imported, ${res.skippedDuplicates} duplicates skipped."
+                                }
+                                name.endsWith(".ics", ignoreCase = true) -> {
+                                    val res = CalendarIcsExporter(context).importIcsDetailed(inp, skipDuplicates = true)
+                                    "Calendar restore complete: ${res.importedCount} events imported, ${res.skippedDuplicates} duplicates skipped."
+                                }
+                                else -> "Unsupported file format '$name'. Select a .vcf or .ics file."
+                            }
+                        } ?: "Could not open selected file."
+                    }
+                    exportStatus = msg
+                    viewModel.refreshCapabilities()
+                } catch (e: Exception) {
+                    exportStatus = "Restore import failed: ${e.localizedMessage}"
+                }
+            }
+        }
+    }
+
     fun quickExportToExternalFiles() {
         isExporting = true
         exportStatus = "Exporting to local device storage..."
@@ -119,23 +151,17 @@ fun ExportScreen(viewModel: MainViewModel) {
                     val timestamp = System.currentTimeMillis()
                     val targetDir = File(baseDir, "ARCHEION_EXPORT_$timestamp").apply { mkdirs() }
 
-                    // Contacts
                     val contactsExporter = ContactsVcfExporter(context)
                     val contacts = contactsExporter.readAllContacts()
-                    val vcfBytes = contactsExporter.exportToVcf()
-                    File(targetDir, "contacts.vcf").writeBytes(vcfBytes)
+                    File(targetDir, "contacts.vcf").writeBytes(contactsExporter.exportToVcf())
 
-                    // Calendar
                     val calendarExporter = CalendarIcsExporter(context)
                     val events = calendarExporter.readAllEvents()
-                    val icsBytes = calendarExporter.exportToIcs()
-                    File(targetDir, "calendar.ics").writeBytes(icsBytes)
+                    File(targetDir, "calendar.ics").writeBytes(calendarExporter.exportToIcs())
 
-                    // Apps
                     val appProvider = AppInventoryProvider(context)
                     val apps = appProvider.enumerateInstalledApps()
-                    val appJsonBytes = json.encodeToString(apps).toByteArray(Charsets.UTF_8)
-                    File(targetDir, "app_inventory.json").writeBytes(appJsonBytes)
+                    File(targetDir, "app_inventory.json").writeBytes(json.encodeToString(apps).toByteArray(Charsets.UTF_8))
 
                     Triple(contacts.size, events.size, targetDir.absolutePath)
                 }
@@ -168,9 +194,7 @@ fun ExportScreen(viewModel: MainViewModel) {
 
                     fun sha(file: File): String {
                         val md = MessageDigest.getInstance("SHA-256")
-                        file.forEachBlock { buffer, bytesRead ->
-                            md.update(buffer, 0, bytesRead)
-                        }
+                        file.forEachBlock { buffer, bytesRead -> md.update(buffer, 0, bytesRead) }
                         return md.digest().joinToString("") { "%02x".format(it) }
                     }
 
@@ -178,12 +202,8 @@ fun ExportScreen(viewModel: MainViewModel) {
                     val icsSha = sha(ics)
                     val appSha = sha(appJson)
 
-                    val vcfText = vcf.readText()
-                    val contactsCount = vcfText.split("BEGIN:VCARD").size - 1
-
-                    val icsText = ics.readText()
-                    val calendarCount = icsText.split("BEGIN:VEVENT").size - 1
-
+                    val contactsCount = vcf.readText().split("BEGIN:VCARD").size - 1
+                    val calendarCount = ics.readText().split("BEGIN:VEVENT").size - 1
                     val apps = json.decodeFromString<List<org.archeion.companion.providers.AppMetadata>>(appJson.readText())
 
                     VerificationReport(
@@ -211,11 +231,43 @@ fun ExportScreen(viewModel: MainViewModel) {
             .verticalScroll(scrollState),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Local On-Device Export & Integrity", style = MaterialTheme.typography.titleLarge)
+        Text("Local Export, SAF Folders & Restore", style = MaterialTheme.typography.titleLarge)
         Text(
-            "Safely preserve your contacts (VCF), calendar events (ICS), and installed app registry (JSON) directly to local storage or an external drive without a computer.",
+            "Authorize Storage Access Framework folders for desktop backup, export portable archives locally, verify hashes, or import .vcf/.ics files.",
             style = MaterialTheme.typography.bodyMedium
         )
+
+        // SAF Folders Card
+        OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Authorized SAF Backup Folders (${safFolders.size})", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Grant persistent read access to Documents, Download, or custom folders so ARCHEION Desktop can preserve them cleanly.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                safFolders.forEach { uri ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(uri.lastPathSegment ?: uri.toString(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { viewModel.removeSafFolderGrant(uri) }) {
+                            Text("Revoke", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+                FilledTonalButton(
+                    onClick = { safGrantLauncher.launch(null) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.CreateNewFolder, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Authorize Folder for Backup (SAF)")
+                }
+            }
+        }
 
         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -224,7 +276,6 @@ fun ExportScreen(viewModel: MainViewModel) {
                 Text("• Contacts: RFC 6350 / vCard 3.0 (.vcf)")
                 Text("• Calendar: RFC 5545 / iCalendar (.ics)")
                 Text("• App Registry: Portable JSON catalog (.json)")
-                Text("• Portable, unencrypted, vendor-neutral")
 
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(
@@ -257,10 +308,19 @@ fun ExportScreen(viewModel: MainViewModel) {
                     Spacer(Modifier.width(8.dp))
                     Text("Verify Last Exported Archive")
                 }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { importFilePicker.launch(arrayOf("text/x-vcard", "text/vcard", "text/calendar", "*/*")) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Restore, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Import / Restore .vcf or .ics File")
+                }
             }
         }
 
-        // Verification Card
         verificationReport?.let { report ->
             ElevatedCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -271,11 +331,7 @@ fun ExportScreen(viewModel: MainViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text(
                             "Archive Integrity: 100% Cryptographically Verified",
                             style = MaterialTheme.typography.titleMedium,
@@ -285,15 +341,12 @@ fun ExportScreen(viewModel: MainViewModel) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("Folder: ${report.exportDir}", style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
                     Text("contacts.vcf: ${report.contactsCount} items", style = MaterialTheme.typography.bodyMedium)
                     Text("SHA-256: ${report.contactsSha.take(24)}...", style = MaterialTheme.typography.labelSmall)
                     Spacer(modifier = Modifier.height(4.dp))
-
                     Text("calendar.ics: ${report.calendarCount} events", style = MaterialTheme.typography.bodyMedium)
                     Text("SHA-256: ${report.calendarSha.take(24)}...", style = MaterialTheme.typography.labelSmall)
                     Spacer(modifier = Modifier.height(4.dp))
-
                     Text("app_inventory.json: ${report.appsCount} packages", style = MaterialTheme.typography.bodyMedium)
                     Text("SHA-256: ${report.appsSha.take(24)}...", style = MaterialTheme.typography.labelSmall)
                 }
@@ -302,16 +355,10 @@ fun ExportScreen(viewModel: MainViewModel) {
 
         exportStatus?.let { status ->
             Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                ),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = status,
-                    modifier = Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Text(text = status, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

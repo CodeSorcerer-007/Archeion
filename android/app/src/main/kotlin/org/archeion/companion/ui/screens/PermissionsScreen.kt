@@ -21,12 +21,16 @@ import org.archeion.companion.ui.MainViewModel
 @Composable
 fun PermissionsScreen(
     viewModel: MainViewModel,
-    onRequestPermissions: () -> Unit
+    onRequestReadPermissions: () -> Unit,
+    onRequestRestorePermissions: () -> Unit,
+    onRequestSinglePermission: (String) -> Unit
 ) {
     val capabilities by viewModel.capabilities.collectAsState()
     val scrollState = rememberScrollState()
 
-    val allGranted = capabilities?.grantedPermissions?.values?.all { it } == true
+    val permMap = capabilities?.grantedPermissions ?: emptyMap()
+    val runtimePerms = permMap.filterKeys { it.startsWith("android.permission.") }
+    val allRuntimeGranted = runtimePerms.isNotEmpty() && runtimePerms.values.all { it }
 
     Column(
         modifier = Modifier
@@ -37,15 +41,14 @@ fun PermissionsScreen(
     ) {
         Text("Permission Access", style = MaterialTheme.typography.titleLarge)
         Text(
-            "ARCHEION operates entirely offline without root privileges. Preserving personal media and data requires explicit user grant.",
+            "ARCHEION operates offline without root. Read permissions are requested for backups; write permissions are needed only if restoring Contacts or Calendar back to this phone.",
             style = MaterialTheme.typography.bodyMedium
         )
 
-        // Status Banner
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
-                containerColor = if (allGranted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer
+                containerColor = if (allRuntimeGranted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer
             )
         ) {
             Row(
@@ -54,50 +57,58 @@ fun PermissionsScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(
-                    imageVector = if (allGranted) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    imageVector = if (allRuntimeGranted) Icons.Default.CheckCircle else Icons.Default.Warning,
                     contentDescription = null,
-                    tint = if (allGranted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
+                    tint = if (allRuntimeGranted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
                 )
                 Column {
                     Text(
-                        text = if (allGranted) "All Permissions Granted" else "Permissions Review Needed",
+                        text = if (allRuntimeGranted) "All Runtime Permissions Granted" else "Contextual Permissions Needed",
                         style = MaterialTheme.typography.titleSmall
                     )
                     Text(
-                        text = if (allGranted)
-                            "Full non-root preservation available for media, contacts, calendar, and apps."
+                        text = if (allRuntimeGranted)
+                            "Full non-root preservation and restore access active on Android ${capabilities?.androidVersion} (API ${capabilities?.apiLevel})."
                         else
-                            "Grant missing permissions to allow full data preservation.",
+                            "Grant only the permissions needed for the categories you want to preserve or restore.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
         }
 
-        if (!allGranted) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                onClick = onRequestPermissions,
-                modifier = Modifier.fillMaxWidth()
+                onClick = onRequestReadPermissions,
+                modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Default.Security, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Request Missing Permissions")
+                Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Grant Backup Read")
+            }
+            OutlinedButton(
+                onClick = onRequestRestorePermissions,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Grant Restore Write")
             }
         }
 
         Text("Permission Ledger", style = MaterialTheme.typography.titleSmall)
 
-        capabilities?.grantedPermissions?.forEach { (perm, granted) ->
+        permMap.forEach { (perm, granted) ->
             val friendlyName = when {
                 perm.contains("READ_MEDIA_IMAGES") -> "Photos & Images"
                 perm.contains("READ_MEDIA_VIDEO") -> "Videos"
                 perm.contains("READ_MEDIA_AUDIO") -> "Audio & Music"
-                perm.contains("READ_CONTACTS") -> "Contacts (Read vCard)"
-                perm.contains("WRITE_CONTACTS") -> "Contacts (Restore vCard)"
-                perm.contains("READ_CALENDAR") -> "Calendar (Read iCalendar)"
-                perm.contains("WRITE_CALENDAR") -> "Calendar (Restore iCalendar)"
+                perm.contains("READ_MEDIA_VISUAL_USER_SELECTED") -> "Selected Media (Partial Photo Access)"
+                perm.contains("READ_CONTACTS") -> "Contacts (Backup Read)"
+                perm.contains("WRITE_CONTACTS") -> "Contacts (Device Restore)"
+                perm.contains("READ_CALENDAR") -> "Calendar (Backup Read)"
+                perm.contains("WRITE_CALENDAR") -> "Calendar (Device Restore)"
                 perm.contains("POST_NOTIFICATIONS") -> "Foreground Transfer Notifications"
-                perm.contains("READ_EXTERNAL_STORAGE") -> "Legacy Storage Access"
+                perm.contains("READ_EXTERNAL_STORAGE") -> "Shared Storage (Photos/Videos/Audio)"
+                perm == "SAF_USER_FOLDERS" -> "SAF Persisted Folders (Export Tab)"
                 else -> perm.substringAfterLast('.')
             }
 
@@ -107,8 +118,12 @@ fun PermissionsScreen(
                     supportingContent = { Text(perm) },
                     trailingContent = {
                         AssistChip(
-                            onClick = {},
-                            label = { Text(if (granted) "Granted" else "Missing") },
+                            onClick = {
+                                if (!granted && perm.startsWith("android.permission.")) {
+                                    onRequestSinglePermission(perm)
+                                }
+                            },
+                            label = { Text(if (granted) "Granted" else "Grant") },
                             leadingIcon = {
                                 Icon(
                                     imageVector = if (granted) Icons.Default.Check else Icons.Default.Close,

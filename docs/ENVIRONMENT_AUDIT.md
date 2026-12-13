@@ -1,60 +1,28 @@
 # ARCHEION — Environment Audit
 
-**Date:** 2026-11-23  
-**Auditor:** Antigravity Autonomous Engineering Lead  
-**Operating System:** Windows 11 Pro 64-bit (Version 10.0.26300, Build 26300)
+**Last Verified:** 2026-12-14  
+**Operating System:** Windows 11 Pro 64-bit (`Microsoft Windows 10.0.26200` / Build `26200`)
 
 ---
 
-## 1. Toolchain & Runtime Inventory
+## 1. Observed Toolchain Inventory
 
-### 1.1 .NET & C#
-- **Installed .NET SDKs:** `10.0.401` (Active default), `10.0.400`
-- **Installed .NET Runtimes:**
-  - `Microsoft.NETCore.App 10.0.401`
-  - `Microsoft.WindowsDesktop.App 10.0.401`
-  - `Microsoft.AspNetCore.App 10.0.401`
-- **Installed Dotnet Workloads:** Baseline workloads installed.
-- **Visual Studio:** Visual Studio Community v18 (`C:\Program Files\Microsoft Visual Studio\18\Community`)
-- **MSBuild:** `C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe`
-- **WinUI 3 / Windows App SDK:** `dotnet new winui`, `winui-mvvm`, `winui-navview`, `wasdk-classlib` available.
+### 1.1 .NET, C#, & WinUI 3
+- **Installed .NET SDKs:** `10.0.401`
+- **Desktop Framework:** `Archeion.App` targets `net10.0-windows10.0.26100.0` (`Platform=x64`) with **Windows App SDK `2.7.0`**, **Microsoft.Windows.SDK.BuildTools `10.0.28000.2957`**, and **Microsoft.Windows.SDK.BuildTools.WinApp `0.8.0`**.
+- **Core Libraries:** All domain, security, persistence, CAS, ADB, capability, backup, restore, and comparison libraries target pure `net10.0` for headless cross-project testing.
+- **MSIX Packaging Note:** `Archeion.App` runs with MSIX package identity, which virtualizes `%LOCALAPPDATA%`. `AdbClient.LocateAdb()` explicitly checks `Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)\AppData\Local\Android\Sdk\platform-tools\adb.exe` first so ADB discovery works inside the packaged desktop app as well as CLI test runners.
 
-### 1.2 Java & Android Toolchain
-- **Default System Java:** Oracle Java 26.0.2 (`C:\Program Files\Common Files\Oracle\Java\javapath\java.exe`)
-- **Android Dedicated JDK:** OpenJDK 21.0.8 LTS (`C:\Program Files\Android\openjdk\jdk-21.0.8`)
+### 1.2 Java, Gradle, & Android Toolchain
+- **JDK Used for Android Builds:** `C:\Program Files\Microsoft\jdk-25.0.5.103-hotspot`
+- **Gradle Distribution:** `gradle-9.7.1` (located at `C:\Users\vishwa\.gradle\wrapper\dists\gradle-9.7.1-bin\1w1c7tv4s851m17nbqdsro2tv\gradle-9.7.1\bin\gradle.bat`).
+  - *Note:* `android/gradle/wrapper/gradle-wrapper.jar` is not committed in the repository, and `C:\Program Files\Android\openjdk\jdk-21.0.8` is not present on this host; set `JAVA_HOME` to JDK 25 and invoke the cached Gradle 9.7.1 binary directly.
 - **Android SDK Path:** `C:\Users\vishwa\AppData\Local\Android\Sdk`
-- **ADB (Android Debug Bridge):** Version 1.0.41, build 37.0.1-15733141 (`C:\Users\vishwa\AppData\Local\Android\Sdk\platform-tools\adb.exe`)
-- **Android Platforms Installed:**
-  - `android-33` (Android 13)
-  - `android-34` (Android 14)
-  - `android-35` (Android 15)
-  - `android-36` (Android 16)
-  - `android-36.1`
-- **Android Build-Tools Installed:**
-  - `30.0.3`, `34.0.0`, `35.0.0`, `36.0.0`, `36.1.0`, `36.1.0-rc1`, `37.0.0`
-- **Gradle:** Cached distributions available in `~/.gradle/wrapper/dists` (`gradle-8.10.2`, `8.11.1`, `9.1.0`, `9.2.0`, `9.7.1`).
+- **ADB Binary:** `C:\Users\vishwa\AppData\Local\Android\Sdk\platform-tools\adb.exe` (Android Debug Bridge `1.0.41`)
+- **Android Build Config (`android/app/build.gradle.kts`):** `compileSdk = 35`, `minSdk = 26`, `targetSdk = 35`, Kotlin `2.1.0`, AGP `8.8.0`, Compose BOM `2025.01.01`.
 
-### 1.3 Hardware & Attached Devices
-- **Physical Devices via ADB:** `adb devices -l` reported 0 attached devices at audit time.
-- **AVDs (Emulators):** None currently configured.
-- **Storage / Filesystem:**
-  - Workspace drive `E:\` (NTFS, local fixed SSD).
-  - Primary system drive `C:\` (NTFS).
-
----
-
-## 2. Platform Feasibility & Target Strategy
-
-1. **Windows Desktop Command Centre:**
-   - Target framework: `net10.0` (and `net10.0-windows10.0.19041.0` where WinUI / Windows App SDK is used).
-   - Core libraries (`Archeion.Core`, `Archeion.Contracts`, `Archeion.Persistence`, etc.) target clean `net10.0` for pure, cross-platform and headless testability.
-   - Desktop UI uses WinUI 3 with Windows App SDK 1.6+ / 1.7+, with MVVM architecture.
-2. **Android Companion:**
-   - Uses Gradle with OpenJDK 21 LTS (`JAVA_HOME = C:\Program Files\Android\openjdk\jdk-21.0.8`).
-   - Compile SDK: `36` / `37`.
-   - Min SDK: `29` (Android 10) to support modern scoped storage, MediaStore, SAF, and permission models.
-   - Jetpack Compose + Material 3.
-3. **Transport & Discovery:**
-   - Primary: USB / ADB daemon communication using ADB socket protocol (`tcp:5037`) or direct CLI bridge.
-   - Secondary: Authenticated local Wi-Fi / LAN TLS transport.
-   - Offline mode: Direct repository browsing and export without phone connection.
+### 1.3 Attached Physical Hardware Observed
+- **Physical Device (`adb devices -l`):** `117AXS00JZG` (`product:bonito model:Pixel_3a_XL device:bonito`)
+- **OS & Security Patch:** Android `12` (API `32`), build `google/bonito/bonito:12/SP2A.220505.008/8782922:user/release-keys`, security patch `2022-05-05`
+- **Free Internal Storage Observed:** `27 GB` free of `50 GB`
+- **Indexed Non-Root Content Inventory Observed on Device:** `2273` Photos, `118` Videos, `4` Audio tracks, `228` Contacts, `1041` Calendar events, `277` Installed Apps

@@ -23,9 +23,17 @@ data class CalendarEntry(
     val rRule: String?
 )
 
+data class IcsImportResult(
+    val importedCount: Int,
+    val skippedDuplicates: Int
+)
+
 class CalendarIcsExporter(private val context: Context) {
 
-    private val icsDateFormat = SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US).apply {
+    private val icsDateTimeFormat = SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
+    private val icsDateOnlyFormat = SimpleDateFormat("yyyyMMdd", Locale.US).apply {
         timeZone = TimeZone.getTimeZone("UTC")
     }
 
@@ -44,13 +52,17 @@ class CalendarIcsExporter(private val context: Context) {
             CalendarContract.Events.RRULE
         )
 
-        val cursor = cr.query(
-            CalendarContract.Events.CONTENT_URI,
-            projection,
-            null,
-            null,
-            "${CalendarContract.Events.DTSTART} ASC"
-        ) ?: return emptyList()
+        val cursor = try {
+            cr.query(
+                CalendarContract.Events.CONTENT_URI,
+                projection,
+                null,
+                null,
+                "${CalendarContract.Events.DTSTART} ASC"
+            )
+        } catch (_: SecurityException) {
+            return emptyList()
+        } ?: return emptyList()
 
         cursor.use { c ->
             val idCol = c.getColumnIndex(CalendarContract.Events._ID)
@@ -81,6 +93,27 @@ class CalendarIcsExporter(private val context: Context) {
         return events
     }
 
+    fun findPrimaryWritableCalendarId(): Long? {
+        return try {
+            val cursor = context.contentResolver.query(
+                CalendarContract.Calendars.CONTENT_URI,
+                arrayOf(
+                    CalendarContract.Calendars._ID,
+                    CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
+                    CalendarContract.Calendars.IS_PRIMARY
+                ),
+                "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= ?",
+                arrayOf(CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR.toString()),
+                "${CalendarContract.Calendars.IS_PRIMARY} DESC, ${CalendarContract.Calendars._ID} ASC"
+            )
+            cursor?.use { c ->
+                if (c.moveToFirst()) c.getLong(0) else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun exportToIcs(): ByteArray {
         val events = readAllEvents()
         val bos = ByteArrayOutputStream()
@@ -94,10 +127,17 @@ class CalendarIcsExporter(private val context: Context) {
         for (ev in events) {
             writer.write("BEGIN:VEVENT\r\n")
             writer.write("UID:archeion-${ev.id}@companion\r\n")
-            writer.write("DTSTAMP:${icsDateFormat.format(Date())}\r\n")
-            writer.write("DTSTART:${icsDateFormat.format(Date(ev.dtStart))}\r\n")
-            if (ev.dtEnd > ev.dtStart) {
-                writer.write("DTEND:${icsDateFormat.format(Date(ev.dtEnd))}\r\n")
+            writer.write("DTSTAMP:${icsDateTimeFormat.format(Date())}\r\n")
+            if (ev.allDay) {
+                writer.write("DTSTART;VALUE=DATE:${icsDateOnlyFormat.format(Date(ev.dtStart))}\r\n")
+                if (ev.dtEnd > ev.dtStart) {
+                    writer.write("DTEND;VALUE=DATE:${icsDateOnlyFormat.format(Date(ev.dtEnd))}\r\n")
+                }
+            } else {
+                writer.write("DTSTART:${icsDateTimeFormat.format(Date(ev.dtStart))}\r\n")
+                if (ev.dtEnd > ev.dtStart) {
+                    writer.write("DTEND:${icsDateTimeFormat.format(Date(ev.dtEnd))}\r\n")
+                }
             }
             writer.write("SUMMARY:${escapeIcs(ev.title)}\r\n")
             if (!ev.description.isNullOrBlank()) {
@@ -117,61 +157,97 @@ class CalendarIcsExporter(private val context: Context) {
         return bos.toByteArray()
     }
 
-    fun importIcs(inputStream: InputStream, targetCalendarId: Long = 1): Int {
+    fun importIcs(inputStream: InputStream, targetCalendarId: Long? = null): Int =
+        importIcsDetailed(inputStream, targetCalendarId, skipDuplicates = true).importedCount
+
+    fun importIcsDetailed(inputStream: InputStream, targetCalendarId: Long? = null, skipDuplicates: Boolean = true): IcsImportResult {
+        val calendarId = targetCalendarId ?: findPrimaryWritableCalendarId() ?: return IcsImportResult(0, 0)
+        val existingSignatures = if (skipDuplicates) {
+            readAllEvents().map { "${it.title.trim().lowercase()}|${it.dtStart}" }.toMutableSet()
+        } else mutableSetOf()
+
         val lines = inputStream.bufferedReader(StandardCharsets.UTF_8).readLines()
         var imported = 0
+        var skipped = 0
         var title: String? = null
         var desc: String? = null
         var loc: String? = null
-        var dtStart: Long = 0
-        var dtEnd: Long = 0
+        var rRule: String? = null
+        var dtStart = 0L
+        var dtEnd = 0L
+        var allDay = false
 
         for (line in lines) {
             val trimmed = line.trim()
             when {
                 trimmed == "BEGIN:VEVENT" -> {
-                    title = null
-                    desc = null
-                    loc = null
-                    dtStart = 0
-                    dtEnd = 0
+                    title = null; desc = null; loc = null; rRule = null; dtStart = 0L; dtEnd = 0L; allDay = false
                 }
                 trimmed.startsWith("SUMMARY:") -> title = unescapeIcs(trimmed.removePrefix("SUMMARY:"))
                 trimmed.startsWith("DESCRIPTION:") -> desc = unescapeIcs(trimmed.removePrefix("DESCRIPTION:"))
                 trimmed.startsWith("LOCATION:") -> loc = unescapeIcs(trimmed.removePrefix("LOCATION:"))
-                trimmed.startsWith("DTSTART:") -> {
-                    val raw = trimmed.removePrefix("DTSTART:")
-                    try { dtStart = icsDateFormat.parse(raw)?.time ?: 0 } catch (_: Exception) {}
+                trimmed.startsWith("RRULE:") -> rRule = trimmed.removePrefix("RRULE:")
+                trimmed.startsWith("DTSTART") -> {
+                    val idx = trimmed.indexOf(':')
+                    if (idx != -1) {
+                        val raw = trimmed.substring(idx + 1).trim()
+                        allDay = trimmed.contains("VALUE=DATE", ignoreCase = true) && !raw.contains('T')
+                        dtStart = parseIcsDate(raw)
+                    }
                 }
-                trimmed.startsWith("DTEND:") -> {
-                    val raw = trimmed.removePrefix("DTEND:")
-                    try { dtEnd = icsDateFormat.parse(raw)?.time ?: 0 } catch (_: Exception) {}
+                trimmed.startsWith("DTEND") -> {
+                    val idx = trimmed.indexOf(':')
+                    if (idx != -1) {
+                        dtEnd = parseIcsDate(trimmed.substring(idx + 1).trim())
+                    }
                 }
                 trimmed == "END:VEVENT" -> {
-                    if (title != null && dtStart > 0) {
-                        val values = ContentValues().apply {
-                            put(CalendarContract.Events.CALENDAR_ID, targetCalendarId)
-                            put(CalendarContract.Events.TITLE, title)
-                            put(CalendarContract.Events.DESCRIPTION, desc)
-                            put(CalendarContract.Events.EVENT_LOCATION, loc)
-                            put(CalendarContract.Events.DTSTART, dtStart)
-                            put(CalendarContract.Events.DTEND, if (dtEnd > dtStart) dtEnd else dtStart + 3600000L)
-                            put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
+                    if (!title.isNullOrBlank() && dtStart > 0) {
+                        val sig = "${title.trim().lowercase()}|$dtStart"
+                        if (skipDuplicates && !existingSignatures.add(sig)) {
+                            skipped++
+                        } else {
+                            val values = ContentValues().apply {
+                                put(CalendarContract.Events.CALENDAR_ID, calendarId)
+                                put(CalendarContract.Events.TITLE, title)
+                                put(CalendarContract.Events.DESCRIPTION, desc)
+                                put(CalendarContract.Events.EVENT_LOCATION, loc)
+                                put(CalendarContract.Events.DTSTART, dtStart)
+                                put(CalendarContract.Events.DTEND, if (dtEnd > dtStart) dtEnd else dtStart + if (allDay) 86_400_000L else 3_600_000L)
+                                put(CalendarContract.Events.ALL_DAY, if (allDay) 1 else 0)
+                                if (!rRule.isNullOrBlank()) put(CalendarContract.Events.RRULE, rRule)
+                                put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
+                            }
+                            try {
+                                if (context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values) != null) {
+                                    imported++
+                                }
+                            } catch (_: Exception) {}
                         }
-                        try {
-                            context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)
-                            imported++
-                        } catch (_: Exception) {}
                     }
                 }
             }
         }
-        return imported
+        return IcsImportResult(imported, skipped)
     }
 
-    private fun escapeIcs(str: String): String =
-        str.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+    private fun parseIcsDate(raw: String): Long {
+        return try {
+            if (raw.length == 8) {
+                icsDateOnlyFormat.parse(raw)?.time ?: 0L
+            } else {
+                icsDateTimeFormat.parse(raw)?.time ?: 0L
+            }
+        } catch (_: Exception) {
+            0L
+        }
+    }
 
-    private fun unescapeIcs(str: String): String =
-        str.replace("\\n", "\n").replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\")
+    companion object {
+        fun escapeIcs(str: String): String =
+            str.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r\n", "\\n").replace("\n", "\\n")
+
+        fun unescapeIcs(str: String): String =
+            str.replace("\\n", "\n").replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\")
+    }
 }

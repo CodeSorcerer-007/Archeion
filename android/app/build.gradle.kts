@@ -56,4 +56,5 @@ dependencies {
     implementation(libs.androidx.documentfile)
 
     debugImplementation(libs.androidx.ui.tooling)
+    testImplementation(libs.junit)
 }

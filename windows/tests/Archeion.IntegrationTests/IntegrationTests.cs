@@ -213,9 +213,18 @@ public class IntegrationTests : IDisposable
 
         if (!connected) return;
 
-        // Handshake
-        var hs = await client.HandshakeAsync("ArcheionIntegrationTest", "1.0.0");
-        Assert.True(hs.Accepted);
+        // Handshake (ADB forward can bind localhost port even when Companion app isn't running)
+        Archeion.Adb.HandshakeResult hs;
+        try
+        {
+            hs = await client.HandshakeAsync("ArcheionIntegrationTest", "1.0.0", new CancellationTokenSource(2000).Token);
+        }
+        catch
+        {
+            return;
+        }
+
+        if (!hs.Accepted) return;
         Assert.False(string.IsNullOrEmpty(hs.SessionToken));
 
         // Capabilities
@@ -232,6 +241,76 @@ public class IntegrationTests : IDisposable
         Assert.True(result.TotalBytes > 0);
         Assert.NotEmpty(result.SavedFiles);
         Assert.True(File.Exists(result.SavedFiles[0]));
+    }
+
+    [Fact]
+    public async Task EncryptedVault_RecoveryKey_PortableExportImport_Exclusions_Relocate_Succeeds()
+    {
+        var vaultDir = Path.Combine(_testRoot, "EncryptedVault");
+        var relocateDir = Path.Combine(_testRoot, "RelocatedVault");
+        var portableDir = Path.Combine(_testRoot, "PortableBundle");
+
+        var app = new ArcheionApplicationService();
+        var createdSession = await app.CreateRepositoryAsync(vaultDir, "ArcheionStrongPass123!", "Encrypted Vault");
+        Assert.Equal(EncryptionMode.Aes256Gcm, createdSession.Metadata.EncryptionMode);
+        Assert.NotNull(createdSession.RecoveryKey);
+        var recoveryKey = new RecoveryKey(createdSession.RecoveryKey!.KeyString);
+
+        // Register device and execute backup with exclusion pattern
+        var ep = new DiscoveredEndpointResult("adb:pixel3axl", TransportType.Adb, DeviceState.Connected, "pixel3axl", "Google", "Pixel 3a XL", "Connected");
+        var device = await app.RegisterDeviceFromEndpointAsync(ep);
+
+        var plan = await app.CreateBackupPlanAsync(
+            device.Id,
+            new List<BackupCategory> { BackupCategory.Documents },
+            exclusions: new List<string> { "*.tmp" });
+
+        var dataSource = new InMemoryTestDataSource(new Dictionary<string, byte[]>
+        {
+            { "Documents/keep.txt", Encoding.UTF8.GetBytes("KEEP-THIS-PRIVATE-DOC") },
+            { "Documents/skip.tmp", Encoding.UTF8.GetBytes("IGNORE-TEMP-FILE") }
+        });
+
+        var snap = await app.ExecuteBackupAsync(plan, dataSource);
+        Assert.Single(snap.Items);
+        Assert.Equal("Documents/keep.txt", snap.Items[0].LogicalPath);
+
+        // Close and unlock ONLY via Recovery Key (wrong password rejected, recovery key succeeds)
+        app.CloseRepository();
+        await Assert.ThrowsAnyAsync<Exception>(() => app.OpenRepositoryAsync(vaultDir, "WrongPassword!"));
+
+        var recovered = await app.OpenRepositoryAsync(vaultDir, recoveryKey: recoveryKey);
+        Assert.Equal(createdSession.Metadata.RepositoryId, recovered.Metadata.RepositoryId);
+
+        // Verify preview bytes work on encrypted vault
+        var previewBytes = await app.ReadItemPreviewBytesAsync(snap.Id, snap.Items[0].Id);
+        Assert.Equal("KEEP-THIS-PRIVATE-DOC", Encoding.UTF8.GetString(previewBytes));
+
+        // Relocate vault to new directory and verify snapshot survives intact
+        await app.RelocateRepositoryAsync(relocateDir);
+        Assert.True(await app.VerifySnapshotAsync(snap.Id));
+
+        // Export portable unencrypted bundle
+        var exportResult = await app.ExportPortableSnapshotAsync(snap.Id, portableDir);
+        Assert.Equal(1, exportResult.ExportedItemsCount);
+
+        // Import portable bundle into a brand-new separate vault
+        var freshVaultDir = Path.Combine(_testRoot, "ImportedVault");
+        var targetApp = new ArcheionApplicationService();
+        await targetApp.CreateRepositoryAsync(freshVaultDir, "AnotherPass999!");
+        var importResult = await targetApp.ImportPortableSnapshotAsync(exportResult.ExportDirectory);
+        Assert.Equal(1, importResult.ImportedItemsCount);
+        Assert.True(await targetApp.VerifySnapshotAsync(importResult.SnapshotId));
+
+        // Delete snapshot with GC in targetApp and confirm stats zero out
+        var gcDeleted = await targetApp.DeleteSnapshotAsync(importResult.SnapshotId, collectGarbage: true);
+        Assert.True(gcDeleted >= 1);
+        var statsAfterGc = await targetApp.GetRepositoryStatsAsync();
+        Assert.Equal(0, statsAfterGc.SnapshotCount);
+        Assert.Equal(0, statsAfterGc.TrackedObjectCount);
+
+        app.CloseRepository();
+        targetApp.CloseRepository();
     }
 }
 

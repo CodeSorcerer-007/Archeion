@@ -11,7 +11,9 @@ public interface IObjectStore
     Task<Stream> GetAsync(ContentHash hash, byte[]? encryptionKey = null, byte[]? associatedData = null, CancellationToken cancellationToken = default);
     Task<bool> ExistsAsync(ContentHash hash);
     Task<bool> VerifyObjectIntegrityAsync(ContentHash hash, byte[]? encryptionKey = null, byte[]? associatedData = null, CancellationToken cancellationToken = default);
+    Task<bool> DeleteObjectAsync(ContentHash hash);
     Task<int> CleanupStagingAsync(string jobId);
+    Task<int> CleanupAllOrphanStagingAsync();
     Task<List<ContentHash>> ListAllObjectsAsync();
     string GetObjectPhysicalPath(ContentHash hash);
 }
@@ -49,33 +51,55 @@ public sealed class ContentAddressableStore : IObjectStore
         Directory.CreateDirectory(jobStagingDir);
 
         var tempFilePath = Path.Combine(jobStagingDir, $"{Guid.NewGuid():N}.tmp");
+        string? tempPlaintextPath = null;
 
         try
         {
             ContentHash plaintextHash;
-            // 1. Stage and compute SHA-256
+            // 1. Stage and compute SHA-256 without buffering entire file in RAM
             if (encryptionKey != null)
             {
-                // In encrypted mode: calculate hash of plaintext while encrypting to staged file
-                using var sha256 = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-                using (var plaintextBuffer = new MemoryStream())
+                Stream plainSource;
+                bool disposePlainSource = false;
+
+                if (contentStream.CanSeek)
                 {
-                    var buffer = new byte[81920];
-                    int bytesRead;
-                    while ((bytesRead = await contentStream.ReadAsync(buffer, cancellationToken)) > 0)
+                    long startPos = contentStream.Position;
+                    plaintextHash = await ContentHash.ComputeAsync(contentStream, cancellationToken);
+                    contentStream.Position = startPos;
+                    plainSource = contentStream;
+                }
+                else
+                {
+                    tempPlaintextPath = Path.Combine(jobStagingDir, $"{Guid.NewGuid():N}.plain.tmp");
+                    await using (var plainStaging = new FileStream(tempPlaintextPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
                     {
-                        sha256.AppendData(buffer, 0, bytesRead);
-                        plaintextBuffer.Write(buffer, 0, bytesRead);
+                        using var sha256 = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                        var buffer = new byte[81920];
+                        int bytesRead;
+                        while ((bytesRead = await contentStream.ReadAsync(buffer, cancellationToken)) > 0)
+                        {
+                            sha256.AppendData(buffer, 0, bytesRead);
+                            await plainStaging.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
+                        }
+                        plaintextHash = new ContentHash(Convert.ToHexStringLower(sha256.GetHashAndReset()));
                     }
+                    plainSource = new FileStream(tempPlaintextPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+                    disposePlainSource = true;
+                }
 
-                    var hashBytes = sha256.GetHashAndReset();
-                    plaintextHash = new ContentHash(Convert.ToHexStringLower(hashBytes));
-
+                try
+                {
                     var effectiveAad = associatedData ?? System.Text.Encoding.UTF8.GetBytes("ArcheionObject:" + plaintextHash.Value);
-
-                    plaintextBuffer.Position = 0;
                     await using var stagingFile = new FileStream(tempFilePath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-                    await _encryptionService.EncryptStreamAsync(plaintextBuffer, stagingFile, encryptionKey, effectiveAad, cancellationToken);
+                    await _encryptionService.EncryptStreamAsync(plainSource, stagingFile, encryptionKey, effectiveAad, cancellationToken);
+                }
+                finally
+                {
+                    if (disposePlainSource)
+                    {
+                        await plainSource.DisposeAsync();
+                    }
                 }
             }
             else
@@ -114,12 +138,18 @@ public sealed class ContentAddressableStore : IObjectStore
         }
         catch
         {
-            // Clean up temporary file on failure
             if (File.Exists(tempFilePath))
             {
                 try { File.Delete(tempFilePath); } catch { /* best effort */ }
             }
             throw;
+        }
+        finally
+        {
+            if (tempPlaintextPath != null && File.Exists(tempPlaintextPath))
+            {
+                try { File.Delete(tempPlaintextPath); } catch { /* best effort */ }
+            }
         }
     }
 
@@ -138,20 +168,40 @@ public sealed class ContentAddressableStore : IObjectStore
         if (encryptionKey != null)
         {
             await using var encryptedStream = new FileStream(finalPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
-            var decryptedMs = new MemoryStream();
             var effectiveAad = associatedData ?? System.Text.Encoding.UTF8.GetBytes("ArcheionObject:" + hash.Value);
-            await _encryptionService.DecryptStreamAsync(encryptedStream, decryptedMs, encryptionKey, effectiveAad, cancellationToken);
-            decryptedMs.Position = 0;
 
-            // Verify decrypted plaintext hash matches object ID
-            var computedHash = await ContentHash.ComputeAsync(decryptedMs, cancellationToken);
-            if (computedHash != hash)
+            Stream outputStream;
+            if (encryptedStream.Length <= 4 * 1024 * 1024)
             {
-                throw new CryptographicException($"Integrity violation: Decrypted object hash '{computedHash}' does not match expected '{hash}'.");
+                outputStream = new MemoryStream();
+            }
+            else
+            {
+                Directory.CreateDirectory(_stagingRoot);
+                var tempOutPath = Path.Combine(_stagingRoot, $"dec_{Guid.NewGuid():N}.tmp");
+                outputStream = new FileStream(tempOutPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
             }
 
-            decryptedMs.Position = 0;
-            return decryptedMs;
+            try
+            {
+                await _encryptionService.DecryptStreamAsync(encryptedStream, outputStream, encryptionKey, effectiveAad, cancellationToken);
+                outputStream.Position = 0;
+
+                // Verify decrypted plaintext hash matches object ID
+                var computedHash = await ContentHash.ComputeAsync(outputStream, cancellationToken);
+                if (computedHash != hash)
+                {
+                    throw new CryptographicException($"Integrity violation: Decrypted object hash '{computedHash}' does not match expected '{hash}'.");
+                }
+
+                outputStream.Position = 0;
+                return outputStream;
+            }
+            catch
+            {
+                await outputStream.DisposeAsync();
+                throw;
+            }
         }
         else
         {
@@ -195,13 +245,26 @@ public sealed class ContentAddressableStore : IObjectStore
         }
     }
 
+    public Task<bool> DeleteObjectAsync(ContentHash hash)
+    {
+        var finalPath = GetObjectPhysicalPath(hash);
+        if (!File.Exists(finalPath)) return Task.FromResult(false);
+        File.Delete(finalPath);
+        return Task.FromResult(true);
+    }
+
     public Task<int> CleanupStagingAsync(string jobId)
     {
+        if (string.IsNullOrWhiteSpace(jobId) || jobId == "*" || jobId.Equals("all", StringComparison.OrdinalIgnoreCase))
+        {
+            return CleanupAllOrphanStagingAsync();
+        }
+
         var jobStagingDir = Path.Combine(_stagingRoot, SanitizePath(jobId));
         if (!Directory.Exists(jobStagingDir)) return Task.FromResult(0);
 
         var count = 0;
-        foreach (var file in Directory.EnumerateFiles(jobStagingDir))
+        foreach (var file in Directory.EnumerateFiles(jobStagingDir, "*", SearchOption.AllDirectories))
         {
             try
             {
@@ -212,6 +275,26 @@ public sealed class ContentAddressableStore : IObjectStore
         }
 
         try { Directory.Delete(jobStagingDir, recursive: true); } catch { /* best effort */ }
+        return Task.FromResult(count);
+    }
+
+    public Task<int> CleanupAllOrphanStagingAsync()
+    {
+        if (!Directory.Exists(_stagingRoot)) return Task.FromResult(0);
+        var count = 0;
+        foreach (var file in Directory.EnumerateFiles(_stagingRoot, "*", SearchOption.AllDirectories))
+        {
+            try
+            {
+                File.Delete(file);
+                count++;
+            }
+            catch { /* best effort */ }
+        }
+        foreach (var dir in Directory.EnumerateDirectories(_stagingRoot))
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { /* best effort */ }
+        }
         return Task.FromResult(count);
     }
 

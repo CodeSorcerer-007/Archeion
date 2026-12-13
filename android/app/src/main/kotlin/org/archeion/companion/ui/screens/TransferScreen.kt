@@ -12,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import org.archeion.companion.service.TransferForegroundService
 import org.archeion.companion.ui.MainViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -21,115 +20,83 @@ import java.util.Locale
 @Composable
 fun TransferScreen(viewModel: MainViewModel) {
     val transferState by viewModel.transferState.collectAsState()
+    val history by viewModel.sessionHistory.collectAsState()
+    val lanIp by viewModel.lanIpAddress.collectAsState()
     val scrollState = rememberScrollState()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(20.dp)
+            .padding(16.dp)
             .verticalScroll(scrollState),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = if (transferState.isActive) Arrangement.Center else Arrangement.Top
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         if (transferState.isActive) {
+            Spacer(modifier = Modifier.height(24.dp))
             Icon(
                 imageVector = Icons.Default.Sync,
                 contentDescription = null,
                 modifier = Modifier.size(64.dp),
                 tint = MaterialTheme.colorScheme.primary
             )
-            Spacer(modifier = Modifier.height(16.dp))
             Text("Streaming to ARCHEION Desktop", style = MaterialTheme.typography.titleLarge)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text("Current Category: ${transferState.currentCategory}", style = MaterialTheme.typography.bodyMedium)
+            Text("Category: ${transferState.currentCategory}", style = MaterialTheme.typography.bodyMedium)
             Text(
-                "Item: ${transferState.currentItemName.takeLast(40)}",
+                "Item: ${transferState.currentItemName.takeLast(45)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
             LinearProgressIndicator(
                 progress = { transferState.progressPercent / 100f },
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            val rateText = if (transferState.bytesPerSecond > 0) " • ${formatBytes(transferState.bytesPerSecond)}/s" else ""
             Text(
-                "${transferState.progressPercent}% (${transferState.processedItems} items, ${formatBytes(transferState.processedBytes)})",
+                "${transferState.progressPercent}% (${transferState.processedItems}/${transferState.totalItems} items, ${formatBytes(transferState.processedBytes)}$rateText)",
                 style = MaterialTheme.typography.bodyMedium
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
-            OutlinedButton(
-                onClick = { TransferForegroundService.completeTransfer() }
-            ) {
+            OutlinedButton(onClick = { viewModel.cancelTransfer() }) {
                 Icon(Icons.Default.Stop, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("Cancel Transfer")
             }
         } else {
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Last Completed Backup Summary Card if available
             transferState.lastSession?.let { session ->
                 ElevatedCard(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    )
+                    colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                "Last Backup Completed",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text("Last Transfer Session", style = MaterialTheme.typography.titleMedium)
                         }
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
 
                         val formattedTime = transferState.lastCompletedTime?.let {
                             SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(it))
                         } ?: "Just now"
 
-                        val statusText = if (session.failedItems == 0L) "COMPLETED SUCCESSFULLY" else "COMPLETED WITH WARNINGS"
-                        Text("Status: $statusText", style = MaterialTheme.typography.bodyMedium)
+                        Text("Status: ${transferState.lastStatusLabel}", style = MaterialTheme.typography.bodyMedium)
                         Text("Completed: $formattedTime", style = MaterialTheme.typography.bodyMedium)
-                        Text("Items Preserved: ${session.successfulItems} / ${session.totalItems}", style = MaterialTheme.typography.bodyMedium)
+                        Text("Items: ${session.successfulItems} / ${session.totalItems}", style = MaterialTheme.typography.bodyMedium)
                         Text("Total Volume: ${formatBytes(session.totalBytes)}", style = MaterialTheme.typography.bodyMedium)
-
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.VerifiedUser,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                "Per-item SHA-256 chunk hashes verified",
-                                style = MaterialTheme.typography.labelSmall
-                            )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                            Text("Per-item SHA-256 chunk hashes verified", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(24.dp))
             }
 
-            // Waiting State Card
             OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(20.dp),
@@ -138,21 +105,38 @@ fun TransferScreen(viewModel: MainViewModel) {
                     Icon(
                         imageVector = Icons.Default.DesktopWindows,
                         contentDescription = null,
-                        modifier = Modifier.size(56.dp),
+                        modifier = Modifier.size(48.dp),
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text("Desktop Bridge Ready", style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        "Connect your computer over USB (ADB reverse/forward) or local Wi-Fi. Initiate backup from ARCHEION Desktop to start live chunk streaming.",
+                        "Connect via USB ADB or Wi-Fi LAN, then initiate backup or restore from ARCHEION Desktop.",
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    SuggestionChip(
-                        onClick = {},
-                        label = { Text("Bridge Endpoint: 127.0.0.1:8742") }
-                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    SuggestionChip(onClick = {}, label = { Text("USB Loopback: 127.0.0.1:8742") })
+                    lanIp?.let {
+                        SuggestionChip(onClick = {}, label = { Text("Wi-Fi LAN: $it:8742") })
+                    }
+                }
+            }
+
+            if (history.isNotEmpty()) {
+                Text("Session Activity History", style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth())
+                history.take(15).forEach { rec ->
+                    val timeStr = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(rec.timestampMs))
+                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(rec.status.uppercase(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                Text(timeStr, style = MaterialTheme.typography.labelSmall)
+                            }
+                            Text(rec.summary, style = MaterialTheme.typography.bodySmall)
+                            Text("${rec.successfulItems}/${rec.totalItems} items • ${formatBytes(rec.totalBytes)}", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                 }
             }
         }

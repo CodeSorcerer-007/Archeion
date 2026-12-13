@@ -1,5 +1,6 @@
-using Microsoft.UI.Xaml.Controls;
 using Archeion_App.ViewModels;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 
 namespace Archeion_App.Pages;
 
@@ -10,18 +11,63 @@ public sealed partial class DiagnosticsPage : Page
     public DiagnosticsPage()
     {
         InitializeComponent();
-        ListDiscrepancies.ItemsSource = ViewModel.Discrepancies;
+        Loaded += DiagnosticsPage_Loaded;
     }
 
-    private async void BtnRunScan_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    private async void DiagnosticsPage_Loaded(object sender, RoutedEventArgs e)
     {
-        await ViewModel.RunScanAsync();
-        TxtStatus.Text = ViewModel.StatusMessage;
+        BundleDirBox.Text = ViewModel.BundleExportDir;
+        await ViewModel.RefreshEventsAsync();
+        SyncUi();
     }
 
-    private async void BtnCleanupStaging_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    private void SyncUi()
+    {
+        DiagnosticsStatusText.Text = ViewModel.StatusMessage;
+        IntegritySummaryText.Text = ViewModel.IntegritySummary;
+        ConnectivitySummaryText.Text = ViewModel.ConnectivitySummary;
+        DiscrepanciesListView.ItemsSource = ViewModel.Discrepancies;
+        JobEventsListView.ItemsSource = ViewModel.JobEvents;
+    }
+
+    private async void IntegrityScanButton_Click(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.RunIntegrityScanAsync();
+        SyncUi();
+    }
+
+    private async void CleanupStagingButton_Click(object sender, RoutedEventArgs e)
     {
         await ViewModel.CleanupStagingAsync();
-        TxtStatus.Text = ViewModel.StatusMessage;
+        SyncUi();
+    }
+
+    private async void GarbageCollectButton_Click(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.RunGarbageCollectionAsync();
+        SyncUi();
+    }
+
+    private async void TestConnectivityButton_Click(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.TestConnectivityAsync();
+        SyncUi();
+    }
+
+    private async void BrowseBundleDirButton_Click(object sender, RoutedEventArgs e)
+    {
+        var path = await MainWindow.PickFolderAsync();
+        if (!string.IsNullOrEmpty(path))
+        {
+            BundleDirBox.Text = path;
+            ViewModel.BundleExportDir = path;
+        }
+    }
+
+    private async void ExportBundleButton_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.BundleExportDir = BundleDirBox.Text;
+        await ViewModel.ExportDiagnosticBundleAsync();
+        SyncUi();
     }
 }

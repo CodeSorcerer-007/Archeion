@@ -195,4 +195,85 @@ public class StorageTests : IDisposable
         Assert.Single(retrieved.Items);
         Assert.Equal("DCIM/Camera/IMG_20260101.jpg", retrieved.Items[0].LogicalPath);
     }
+
+    [Fact]
+    public async Task ArchiveDevice_PreservesSnapshots_And_DeleteSnapshotWithGc_ReclaimsObjects()
+    {
+        var repoId = Guid.NewGuid();
+        var deviceId = Guid.NewGuid();
+        await _store.InitializeRepositoryAsync(new RepositoryMetadata
+        {
+            RepositoryId = repoId,
+            RootPath = _testDir,
+            EncryptionMode = EncryptionMode.None
+        });
+
+        await _store.RegisterOrUpdateDeviceAsync(new DeviceRecord
+        {
+            Id = deviceId,
+            DisplayName = "Pixel 3a XL",
+            Manufacturer = "Google",
+            Model = "Pixel 3a XL",
+            AndroidVersion = "12",
+            ApiLevel = 32
+        });
+
+        var payloadBytes = Encoding.UTF8.GetBytes("ARCHEION-GC-TEST-PAYLOAD-DATA");
+        var objHash = await _objectStore.PutAsync(new MemoryStream(payloadBytes), "gc-job-1");
+        await _store.RecordObjectReferenceAsync(objHash.Value, payloadBytes.Length, EncryptionMode.None);
+
+        var snap = new SnapshotRecord
+        {
+            Id = Guid.NewGuid(),
+            DeviceId = deviceId,
+            RepositoryId = repoId,
+            State = SnapshotState.Completed,
+            TotalBytes = payloadBytes.Length,
+            TotalItems = 1,
+            ManifestObjectId = objHash.Value,
+            VerificationStatus = VerificationStatus.Verified,
+            Items =
+            {
+                new BackupItemRecord
+                {
+                    Id = Guid.NewGuid(),
+                    Category = BackupCategory.Documents,
+                    LogicalPath = "Documents/test.txt",
+                    ObjectId = objHash.Value,
+                    SizeBytes = payloadBytes.Length,
+                    Sha256 = objHash.Value,
+                    SourceProvider = "TestProvider"
+                }
+            }
+        };
+        await _store.SaveSnapshotAsync(snap);
+
+        // Archiving device must NOT cascade-delete snapshots
+        await _store.ArchiveDeviceAsync(deviceId);
+        var activeDevices = await _store.GetAllDevicesAsync(includeArchived: false);
+        Assert.DoesNotContain(activeDevices, d => d.Id == deviceId);
+        var archivedDevices = await _store.GetAllDevicesAsync(includeArchived: true);
+        Assert.Contains(archivedDevices, d => d.Id == deviceId);
+
+        var retainedSnap = await _store.GetSnapshotAsync(snap.Id);
+        Assert.NotNull(retainedSnap);
+
+        // Job events persistence
+        await _store.RecordJobEventAsync(new JobEventRecord(
+            Guid.NewGuid(), "job-gc-1", "Backup", deviceId, "Completed", "Backed up 1 item", 1, payloadBytes.Length, 50, DateTimeOffset.UtcNow));
+        var events = await _store.GetJobEventsAsync();
+        Assert.Single(events);
+
+        // Delete snapshot + verify unreferenced object cleanup
+        var unref = await _store.DeleteSnapshotAndDereferenceObjectsAsync(snap.Id);
+        Assert.Contains(objHash.Value, unref);
+        Assert.Null(await _store.GetSnapshotAsync(snap.Id));
+
+        foreach (var oid in unref)
+        {
+            await _objectStore.DeleteObjectAsync(new ContentHash(oid));
+            await _store.DeleteObjectRecordAsync(oid);
+        }
+        Assert.False(await _objectStore.ExistsAsync(objHash));
+    }
 }

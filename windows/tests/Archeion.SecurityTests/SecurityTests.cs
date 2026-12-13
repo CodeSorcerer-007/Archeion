@@ -107,4 +107,39 @@ public class SecurityTests
         await _encryptionService.DecryptStreamAsync(encryptedStream, decryptedStream, key);
         Assert.Equal(testData, decryptedStream.ToArray());
     }
+
+    [Fact]
+    public async Task ChunkedStream_MultiChunkNonAligned_And_Tamper_Truncation_Tests()
+    {
+        var key = RandomNumberGenerator.GetBytes(32);
+        var aad = Encoding.UTF8.GetBytes("ChunkTestAAD");
+        var testData = RandomNumberGenerator.GetBytes(300_013); // ~4.6 chunks of 64 KB
+
+        using var inputStream = new MemoryStream(testData);
+        using var encryptedStream = new MemoryStream();
+        await _encryptionService.EncryptStreamAsync(inputStream, encryptedStream, key, aad);
+
+        var cipherBytes = encryptedStream.ToArray();
+        Assert.StartsWith("ARCHENC1", Encoding.ASCII.GetString(cipherBytes, 0, 8));
+
+        // Happy path roundtrip
+        using var decryptOut = new MemoryStream();
+        await _encryptionService.DecryptStreamAsync(new MemoryStream(cipherBytes), decryptOut, key, aad);
+        Assert.Equal(testData, decryptOut.ToArray());
+
+        // Wrong AAD must fail
+        await Assert.ThrowsAnyAsync<CryptographicException>(() =>
+            _encryptionService.DecryptStreamAsync(new MemoryStream(cipherBytes), new MemoryStream(), key, Encoding.UTF8.GetBytes("WrongAAD")));
+
+        // Tampered ciphertext byte must fail
+        var tampered = (byte[])cipherBytes.Clone();
+        tampered[^5] ^= 0xFF;
+        await Assert.ThrowsAnyAsync<CryptographicException>(() =>
+            _encryptionService.DecryptStreamAsync(new MemoryStream(tampered), new MemoryStream(), key, aad));
+
+        // Truncated stream missing final chunk must throw InvalidDataException / CryptographicException / EndOfStreamException
+        var truncated = cipherBytes.Take(cipherBytes.Length - 40).ToArray();
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            _encryptionService.DecryptStreamAsync(new MemoryStream(truncated), new MemoryStream(), key, aad));
+    }
 }

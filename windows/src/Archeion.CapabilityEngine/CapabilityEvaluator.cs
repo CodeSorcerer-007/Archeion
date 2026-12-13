@@ -13,6 +13,7 @@ public sealed class CapabilityEvaluator : ICapabilityEvaluator
     public CapabilityAssessment Evaluate(DeviceRecord device, Dictionary<string, bool>? grantedPermissions = null)
     {
         ArgumentNullException.ThrowIfNull(device);
+        var hasProbe = grantedPermissions != null && grantedPermissions.Count > 0;
         var permissions = grantedPermissions ?? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
         var report = new Dictionary<BackupCategory, CapabilityReportItem>();
@@ -27,65 +28,97 @@ public sealed class CapabilityEvaluator : ICapabilityEvaluator
             EstimatedSizeBytes: 1024
         );
 
+        var hasPartialVisual = permissions.GetValueOrDefault("READ_MEDIA_VISUAL_USER_SELECTED", false)
+            || permissions.GetValueOrDefault("android.permission.READ_MEDIA_VISUAL_USER_SELECTED", false);
+
+        bool HasPerm(string shortName, string fullName) =>
+            permissions.GetValueOrDefault(fullName, permissions.GetValueOrDefault(shortName, false));
+
         // 2. Photos
-        var hasPhotoPermission = device.ApiLevel >= 33
-            ? permissions.GetValueOrDefault("android.permission.READ_MEDIA_IMAGES", true)
-            : permissions.GetValueOrDefault("android.permission.READ_EXTERNAL_STORAGE", true);
+        var hasLegacyStorage = HasPerm("READ_EXTERNAL_STORAGE", "android.permission.READ_EXTERNAL_STORAGE");
+        var hasPhotoPerm = device.ApiLevel >= 33
+            ? HasPerm("READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_IMAGES")
+            : hasLegacyStorage;
+
+        var photoStatus = !hasProbe
+            ? CapabilityStatus.NotTested
+            : hasPhotoPerm
+                ? (device.ApiLevel >= 34 && hasPartialVisual ? CapabilityStatus.PartialAccess : CapabilityStatus.AvailableWithPermission)
+                : (device.ApiLevel >= 34 && hasPartialVisual ? CapabilityStatus.PartialAccess : CapabilityStatus.PermissionDenied);
 
         report[BackupCategory.Photos] = new CapabilityReportItem(
             Category: BackupCategory.Photos,
-            Status: hasPhotoPermission ? CapabilityStatus.AvailableWithPermission : CapabilityStatus.PermissionDenied,
-            Reason: device.ApiLevel >= 34
-                ? "MediaStore / Photo Picker supported. Note: On Android 14+, user may grant partial access."
-                : "MediaStore image collection supported.",
+            Status: photoStatus,
+            Reason: !hasProbe
+                ? "Not yet probed on device. Connect companion or run capability probe to verify permission."
+                : photoStatus == CapabilityStatus.PartialAccess
+                    ? "Android 14+ Partial Photo Access granted: only user-selected photos are visible."
+                    : hasPhotoPerm
+                        ? "MediaStore image collection accessible in full resolution."
+                        : "Media read permission denied on device. Grant access in ARCHEION Companion.",
             RequiredPermission: device.ApiLevel >= 33 ? "READ_MEDIA_IMAGES" : "READ_EXTERNAL_STORAGE",
             EstimatedItemCount: 0,
             EstimatedSizeBytes: 0
         );
 
         // 3. Videos
-        var hasVideoPermission = device.ApiLevel >= 33
-            ? permissions.GetValueOrDefault("android.permission.READ_MEDIA_VIDEO", true)
-            : permissions.GetValueOrDefault("android.permission.READ_EXTERNAL_STORAGE", true);
+        var hasVideoPerm = device.ApiLevel >= 33
+            ? HasPerm("READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_VIDEO")
+            : hasLegacyStorage;
+
+        var videoStatus = !hasProbe
+            ? CapabilityStatus.NotTested
+            : hasVideoPerm
+                ? (device.ApiLevel >= 34 && hasPartialVisual ? CapabilityStatus.PartialAccess : CapabilityStatus.AvailableWithPermission)
+                : (device.ApiLevel >= 34 && hasPartialVisual ? CapabilityStatus.PartialAccess : CapabilityStatus.PermissionDenied);
 
         report[BackupCategory.Videos] = new CapabilityReportItem(
             Category: BackupCategory.Videos,
-            Status: hasVideoPermission ? CapabilityStatus.AvailableWithPermission : CapabilityStatus.PermissionDenied,
-            Reason: "MediaStore video collection supported.",
+            Status: videoStatus,
+            Reason: !hasProbe
+                ? "Not yet probed on device. Connect companion or run capability probe."
+                : hasVideoPerm
+                    ? "MediaStore video collection accessible."
+                    : "Video read permission denied on device.",
             RequiredPermission: device.ApiLevel >= 33 ? "READ_MEDIA_VIDEO" : "READ_EXTERNAL_STORAGE",
             EstimatedItemCount: 0,
             EstimatedSizeBytes: 0
         );
 
         // 4. Audio
-        var hasAudioPermission = device.ApiLevel >= 33
-            ? permissions.GetValueOrDefault("android.permission.READ_MEDIA_AUDIO", true)
-            : permissions.GetValueOrDefault("android.permission.READ_EXTERNAL_STORAGE", true);
+        var hasAudioPerm = device.ApiLevel >= 33
+            ? HasPerm("READ_MEDIA_AUDIO", "android.permission.READ_MEDIA_AUDIO")
+            : hasLegacyStorage;
 
         report[BackupCategory.Audio] = new CapabilityReportItem(
             Category: BackupCategory.Audio,
-            Status: hasAudioPermission ? CapabilityStatus.AvailableWithPermission : CapabilityStatus.PermissionDenied,
-            Reason: "MediaStore audio collection supported.",
+            Status: !hasProbe ? CapabilityStatus.NotTested : (hasAudioPerm ? CapabilityStatus.AvailableWithPermission : CapabilityStatus.PermissionDenied),
+            Reason: !hasProbe
+                ? "Not yet probed on device."
+                : hasAudioPerm ? "MediaStore audio collection accessible." : "Audio read permission denied on device.",
             RequiredPermission: device.ApiLevel >= 33 ? "READ_MEDIA_AUDIO" : "READ_EXTERNAL_STORAGE",
             EstimatedItemCount: 0,
             EstimatedSizeBytes: 0
         );
 
         // 5. Documents & Downloads
+        var hasSafGranted = permissions.GetValueOrDefault("SAF_USER_FOLDERS", false);
         report[BackupCategory.Documents] = new CapabilityReportItem(
             Category: BackupCategory.Documents,
-            Status: CapabilityStatus.AvailableWithUserAction,
-            Reason: "User selects Documents directory via Storage Access Framework (SAF) folder picker.",
-            RequiredPermission: "User Action (SAF folder selection)",
+            Status: hasSafGranted ? CapabilityStatus.Available : CapabilityStatus.AvailableWithUserAction,
+            Reason: hasSafGranted
+                ? "SAF directory grant active; user-selected Documents and folders can be streamed."
+                : "Select Documents via Storage Access Framework (SAF) in Companion, or pull shared /sdcard/Documents over authorized ADB.",
+            RequiredPermission: "User Action (SAF folder selection or ADB)",
             EstimatedItemCount: 0,
             EstimatedSizeBytes: 0
         );
 
         report[BackupCategory.Downloads] = new CapabilityReportItem(
             Category: BackupCategory.Downloads,
-            Status: CapabilityStatus.AvailableWithUserAction,
-            Reason: "User selects Download directory via Storage Access Framework (SAF) folder picker.",
-            RequiredPermission: "User Action (SAF folder selection)",
+            Status: hasSafGranted ? CapabilityStatus.Available : CapabilityStatus.AvailableWithUserAction,
+            Reason: "Select Download directory via SAF in Companion, or pull shared /sdcard/Download over authorized ADB.",
+            RequiredPermission: "User Action (SAF folder selection or ADB)",
             EstimatedItemCount: 0,
             EstimatedSizeBytes: 0
         );
@@ -93,30 +126,34 @@ public sealed class CapabilityEvaluator : ICapabilityEvaluator
         // 6. User Folders
         report[BackupCategory.UserFolders] = new CapabilityReportItem(
             Category: BackupCategory.UserFolders,
-            Status: CapabilityStatus.AvailableWithUserAction,
-            Reason: "SAF ACTION_OPEN_DOCUMENT_TREE enables selective user folder extraction. System roots are restricted by OS.",
+            Status: hasSafGranted ? CapabilityStatus.Available : CapabilityStatus.AvailableWithUserAction,
+            Reason: "SAF ACTION_OPEN_DOCUMENT_TREE enables selective user folder extraction. System roots and Android/data are restricted by OS.",
             RequiredPermission: "User Action (SAF folder selection)",
             EstimatedItemCount: 0,
             EstimatedSizeBytes: 0
         );
 
         // 7. Contacts
-        var hasContactsPermission = permissions.GetValueOrDefault("android.permission.READ_CONTACTS", true);
+        var hasContactsPerm = HasPerm("READ_CONTACTS", "android.permission.READ_CONTACTS");
         report[BackupCategory.Contacts] = new CapabilityReportItem(
             Category: BackupCategory.Contacts,
-            Status: hasContactsPermission ? CapabilityStatus.AvailableWithPermission : CapabilityStatus.PermissionDenied,
-            Reason: "Contacts Provider export to standard vCard (.vcf) format.",
+            Status: !hasProbe ? CapabilityStatus.NotTested : (hasContactsPerm ? CapabilityStatus.AvailableWithPermission : CapabilityStatus.PermissionDenied),
+            Reason: !hasProbe
+                ? "Not yet probed on device."
+                : hasContactsPerm ? "Contacts Provider export to standard vCard (.vcf) format ready." : "READ_CONTACTS permission denied.",
             RequiredPermission: "android.permission.READ_CONTACTS",
             EstimatedItemCount: 0,
             EstimatedSizeBytes: 0
         );
 
         // 8. Calendar
-        var hasCalendarPermission = permissions.GetValueOrDefault("android.permission.READ_CALENDAR", true);
+        var hasCalendarPerm = HasPerm("READ_CALENDAR", "android.permission.READ_CALENDAR");
         report[BackupCategory.Calendar] = new CapabilityReportItem(
             Category: BackupCategory.Calendar,
-            Status: hasCalendarPermission ? CapabilityStatus.AvailableWithPermission : CapabilityStatus.PermissionDenied,
-            Reason: "Calendar Provider export to standard iCalendar (.ics) format.",
+            Status: !hasProbe ? CapabilityStatus.NotTested : (hasCalendarPerm ? CapabilityStatus.AvailableWithPermission : CapabilityStatus.PermissionDenied),
+            Reason: !hasProbe
+                ? "Not yet probed on device."
+                : hasCalendarPerm ? "Calendar Provider export to standard iCalendar (.ics) format ready." : "READ_CALENDAR permission denied.",
             RequiredPermission: "android.permission.READ_CALENDAR",
             EstimatedItemCount: 0,
             EstimatedSizeBytes: 0

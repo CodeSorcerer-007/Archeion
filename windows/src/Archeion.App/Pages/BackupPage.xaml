@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8" ?>
 <Page
     x:Class="Archeion_App.Pages.BackupPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -7,40 +6,217 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ScrollViewer Padding="24,16,24,24">
-        <StackPanel Spacing="20" MaxWidth="800" HorizontalAlignment="Left">
+    <ScrollViewer Padding="28">
+        <StackPanel Spacing="18">
             <StackPanel Spacing="4">
-                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Backup Studio" FontWeight="SemiBold" />
-                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           Text="Create atomic, encrypted snapshot backups with streaming SHA-256 chunk deduplication." />
+                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Backup Studio" />
+                <TextBlock
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="Configure transport, audit live Android permissions, select categories and custom folders, preview the plan, and execute verified streaming backup."
+                    TextWrapping="Wrap" />
             </StackPanel>
 
-            <TextBlock Text="Categories to Preserve" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="SemiBold" />
-            <StackPanel Spacing="8">
-                <CheckBox x:Name="ChkPhotos" Content="Photos &amp; Camera Roll (DCIM)" IsChecked="True" />
-                <CheckBox x:Name="ChkVideos" Content="Movies &amp; Recorded Video Clips" IsChecked="True" />
-                <CheckBox x:Name="ChkAudio" Content="Audio &amp; Music Files" IsChecked="True" />
-                <CheckBox x:Name="ChkContacts" Content="Contacts (Standard vCard VCF)" IsChecked="True" />
-                <CheckBox x:Name="ChkCalendar" Content="Calendar Events (Standard iCalendar ICS)" IsChecked="True" />
-                <CheckBox x:Name="ChkApps" Content="App Inventory &amp; Base APKs" IsChecked="True" />
-            </StackPanel>
+            <Border Padding="12,10" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <TextBlock
+                    x:Name="BackupStatusText"
+                    AutomationProperties.AutomationId="BackupStatusText"
+                    Text="Ready"
+                    TextWrapping="Wrap" />
+            </Border>
 
-            <StackPanel Orientation="Horizontal" Spacing="12">
-                <Button x:Name="BtnStartBackup" Content="Start Backup Session" Click="BtnStartBackup_Click" Style="{StaticResource AccentButtonStyle}" />
-                <Button x:Name="BtnCancel" Content="Cancel" Click="BtnCancel_Click" />
-            </StackPanel>
+            <!-- Target & Transport -->
+            <Border Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <StackPanel Spacing="12">
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Target Device &amp; Transport" />
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="220" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
-            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="16">
-                <StackPanel Spacing="8">
-                    <TextBlock Text="Live Session Progress" FontWeight="SemiBold" />
-                    <ProgressBar x:Name="BackupProgressBar" Minimum="0" Maximum="100" Value="0" HorizontalAlignment="Stretch" />
-                    <TextBlock x:Name="TxtStage" Text="Stage: Idle" Style="{StaticResource BodyTextBlockStyle}" />
-                    <TextBlock x:Name="TxtCurrentItem" Text="" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                    <TextBlock x:Name="TxtStatus" Text="Ready to begin backup." Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                        <ComboBox
+                            x:Name="EndpointComboBox"
+                            AutomationProperties.AutomationId="BackupEndpointComboBox"
+                            HorizontalAlignment="Stretch"
+                            Header="Target Android Endpoint"
+                            SelectionChanged="EndpointComboBox_SelectionChanged">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Title}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+
+                        <ComboBox
+                            x:Name="TransportComboBox"
+                            AutomationProperties.AutomationId="BackupTransportComboBox"
+                            Grid.Column="1"
+                            HorizontalAlignment="Stretch"
+                            Header="Transport Strategy"
+                            SelectedIndex="0">
+                            <ComboBoxItem Content="Auto (Bridge + ADB Fallback)" Tag="Auto" />
+                            <ComboBoxItem Content="Companion Bridge Only" Tag="CompanionBridgeOnly" />
+                            <ComboBoxItem Content="Direct ADB Direct Pull" Tag="AdbDirectOnly" />
+                        </ComboBox>
+
+                        <Button
+                            x:Name="RefreshEndpointsButton"
+                            AutomationProperties.AutomationId="BackupRefreshEndpointsButton"
+                            Grid.Column="2"
+                            VerticalAlignment="Bottom"
+                            Click="RefreshEndpointsButton_Click"
+                            Content="Refresh Devices" />
+
+                        <Button
+                            x:Name="ProbePermissionsButton"
+                            AutomationProperties.AutomationId="BackupProbePermissionsButton"
+                            Grid.Column="3"
+                            VerticalAlignment="Bottom"
+                            Click="ProbePermissionsButton_Click"
+                            Content="Probe Permissions" />
+                    </Grid>
+
+                    <TextBlock
+                        x:Name="CapabilityWarningText"
+                        AutomationProperties.AutomationId="BackupCapabilityWarningText"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="Click Probe Permissions to verify live Android category readiness."
+                        TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
+
+            <!-- Category Scope -->
+            <Border Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <StackPanel Spacing="12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Backup Categories &amp; Exclusions" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="PresetSafeButton" AutomationProperties.AutomationId="BackupPresetSafeButton" Click="PresetSafeButton_Click" Content="Safe Quick Preset" />
+                            <Button x:Name="PresetAllButton" AutomationProperties.AutomationId="BackupPresetAllButton" Click="PresetAllButton_Click" Content="Select All Supported" />
+                            <Button x:Name="PresetClearButton" AutomationProperties.AutomationId="BackupPresetClearButton" Click="PresetClearButton_Click" Content="Clear" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnSpacing="16" RowSpacing="6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <CheckBox x:Name="CatDeviceIdentityCheck" AutomationProperties.AutomationId="CatDeviceIdentityCheck" Content="Device Identity &amp; System Info" IsChecked="True" />
+                        <CheckBox x:Name="CatContactsCheck" AutomationProperties.AutomationId="CatContactsCheck" Grid.Column="1" Content="Contacts (.vcf)" IsChecked="True" />
+                        <CheckBox x:Name="CatCalendarCheck" AutomationProperties.AutomationId="CatCalendarCheck" Grid.Column="2" Content="Calendar Events (.ics)" IsChecked="True" />
+
+                        <CheckBox x:Name="CatAppInventoryCheck" AutomationProperties.AutomationId="CatAppInventoryCheck" Grid.Row="1" Content="Installed Apps Inventory" IsChecked="True" />
+                        <CheckBox x:Name="CatDocumentsCheck" AutomationProperties.AutomationId="CatDocumentsCheck" Grid.Row="1" Grid.Column="1" Content="Documents" IsChecked="True" />
+                        <CheckBox x:Name="CatDownloadsCheck" AutomationProperties.AutomationId="CatDownloadsCheck" Grid.Row="1" Grid.Column="2" Content="Downloads" IsChecked="False" />
+
+                        <CheckBox x:Name="CatAudioCheck" AutomationProperties.AutomationId="CatAudioCheck" Grid.Row="2" Content="Audio Files" IsChecked="False" />
+                        <CheckBox x:Name="CatPhotosCheck" AutomationProperties.AutomationId="CatPhotosCheck" Grid.Row="2" Grid.Column="1" Content="Photos / Camera Roll" IsChecked="False" />
+                        <CheckBox x:Name="CatVideosCheck" AutomationProperties.AutomationId="CatVideosCheck" Grid.Row="2" Grid.Column="2" Content="Videos" IsChecked="False" />
+
+                        <CheckBox x:Name="CatUserFoldersCheck" AutomationProperties.AutomationId="CatUserFoldersCheck" Grid.Row="3" Content="Authorized SAF User Folders" IsChecked="False" />
+                        <CheckBox x:Name="CatApksCheck" AutomationProperties.AutomationId="CatApksCheck" Grid.Row="3" Grid.Column="1" Content="Base APK Installers" IsChecked="False" />
+                    </Grid>
+
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                            x:Name="CustomFoldersBox"
+                            AutomationProperties.AutomationId="BackupCustomFoldersBox"
+                            Header="Extra ADB Remote Folders (comma-separated, optional)"
+                            PlaceholderText="e.g. /sdcard/Documents, /sdcard/Download/Work" />
+                        <TextBox
+                            x:Name="ExclusionsBox"
+                            AutomationProperties.AutomationId="BackupExclusionsBox"
+                            Grid.Column="1"
+                            Header="Exclusion Patterns (comma-separated)"
+                            Text="*.tmp, */.thumbnails/*" />
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button
+                            x:Name="BuildPlanButton"
+                            AutomationProperties.AutomationId="BuildPlanButton"
+                            Click="BuildPlanButton_Click"
+                            Content="Build Plan Preview" />
+                        <Button
+                            x:Name="StartBackupButton"
+                            AutomationProperties.AutomationId="StartBackupButton"
+                            Click="StartBackupButton_Click"
+                            Content="Start Backup Now"
+                            Style="{StaticResource AccentButtonStyle}" />
+                        <Button
+                            x:Name="CancelBackupButton"
+                            AutomationProperties.AutomationId="CancelBackupButton"
+                            Click="CancelBackupButton_Click"
+                            Content="Cancel Backup"
+                            IsEnabled="False" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Plan Preview & Live Progress -->
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                    <StackPanel Spacing="8">
+                        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Backup Plan Preview" />
+                        <TextBlock
+                            x:Name="PlanSummaryText"
+                            AutomationProperties.AutomationId="BackupPlanSummaryText"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="Select categories and click Build Plan Preview."
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                    <StackPanel Spacing="8">
+                        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Transfer Telemetry &amp; Result" />
+                        <TextBlock x:Name="ProgressStageText" AutomationProperties.AutomationId="BackupProgressStageText" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Idle" />
+                        <ProgressBar x:Name="BackupProgressBar" Maximum="100" Value="0" />
+                        <TextBlock x:Name="ProgressDetailText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="No transfer active" TextWrapping="Wrap" />
+                        <TextBlock x:Name="ThroughputText" FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Text="" TextWrapping="Wrap" />
+                        <TextBlock x:Name="ResultSummaryText" AutomationProperties.AutomationId="BackupResultSummaryText" Text="" TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button
+                                x:Name="ExploreResultButton"
+                                AutomationProperties.AutomationId="BackupExploreResultButton"
+                                Click="ExploreResultButton_Click"
+                                Content="Explore Snapshot"
+                                Visibility="Collapsed" />
+                            <Button
+                                x:Name="SnapshotsResultButton"
+                                AutomationProperties.AutomationId="BackupSnapshotsResultButton"
+                                Click="SnapshotsResultButton_Click"
+                                Content="Manage in Snapshots"
+                                Visibility="Collapsed" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </StackPanel>
     </ScrollViewer>
 </Page>

@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8" ?>
 <Page
     x:Class="Archeion_App.Pages.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -7,25 +6,163 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ScrollViewer Padding="24,16,24,24">
-        <StackPanel Spacing="20" MaxWidth="800" HorizontalAlignment="Left">
+    <ScrollViewer Padding="28">
+        <StackPanel Spacing="18">
             <StackPanel Spacing="4">
-                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Settings" FontWeight="SemiBold" />
-                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           Text="Configure storage locations, backup scheduling triggers, and emergency recovery keys." />
+                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Settings &amp; Security" />
+                <TextBlock
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="Configure local vault relocation, retention policies, ADB/Companion overrides, appearance, and recovery key inspection."
+                    TextWrapping="Wrap" />
             </StackPanel>
 
-            <TextBlock Text="Repository Location" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="SemiBold" />
-            <TextBox x:Name="TxtRepoPath" IsReadOnly="True" />
+            <Border Padding="12,10" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <TextBlock x:Name="SettingsStatusText" AutomationProperties.AutomationId="SettingsStatusText" Text="Ready" TextWrapping="Wrap" />
+            </Border>
 
-            <TextBlock Text="Scheduling &amp; Automation" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="SemiBold" />
-            <ToggleSwitch x:Name="ToggleAutoBackup" Header="Automatic Backup on Device Connect" IsOn="True" />
+            <!-- Vault Security & Relocation -->
+            <Border Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <StackPanel Spacing="12">
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Repository &amp; Encryption Key Status" />
+                    <TextBlock x:Name="CurrentRepoText" AutomationProperties.AutomationId="SettingsCurrentRepoText" FontWeight="SemiBold" Text="" TextWrapping="Wrap" />
+                    <TextBlock x:Name="RecoveryKeyStatusText" AutomationProperties.AutomationId="SettingsRecoveryKeyStatusText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="" TextWrapping="Wrap" />
 
-            <TextBlock Text="Emergency Recovery Key (256-bit)" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="SemiBold" />
-            <TextBlock Text="If you forget your master password, this 256-bit emergency recovery key is the ONLY method to unlock your encrypted repository."
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-            <Button x:Name="BtnGenKey" Content="Generate / View Emergency Key" Click="BtnGenKey_Click" />
-            <TextBox x:Name="TxtEmergencyKey" IsReadOnly="True" AcceptsReturn="True" Height="80" TextWrapping="Wrap" />
+                    <StackPanel x:Name="RecoveryKeyPanel" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                        <TextBox x:Name="SessionRecoveryKeyBox" AutomationProperties.AutomationId="SettingsRecoveryKeyBox" Width="460" IsReadOnly="True" />
+                        <Button x:Name="CopyKeyButton" AutomationProperties.AutomationId="SettingsCopyKeyButton" Click="CopyKeyButton_Click" Content="Copy Key" />
+                    </StackPanel>
+
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                            x:Name="RelocatePathBox"
+                            AutomationProperties.AutomationId="SettingsRelocatePathBox"
+                            Header="Relocate Active Repository to New Folder"
+                            PlaceholderText="Enter empty or new destination directory" />
+                        <Button
+                            x:Name="BrowseRelocateButton"
+                            AutomationProperties.AutomationId="SettingsBrowseRelocateButton"
+                            Grid.Column="1"
+                            VerticalAlignment="Bottom"
+                            Click="BrowseRelocateButton_Click"
+                            Content="Browse..." />
+                        <Button
+                            x:Name="RelocateRepoButton"
+                            AutomationProperties.AutomationId="SettingsRelocateRepoButton"
+                            Grid.Column="2"
+                            VerticalAlignment="Bottom"
+                            Click="RelocateRepoButton_Click"
+                            Content="Relocate Vault" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Retention & Automation -->
+            <Border Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <StackPanel Spacing="12">
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Retention &amp; Backup Automation" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="220" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                            x:Name="RetentionCountBox"
+                            AutomationProperties.AutomationId="SettingsRetentionCountBox"
+                            Header="Max Snapshots Per Device"
+                            Text="10" />
+                        <CheckBox
+                            x:Name="AutoBackupToggle"
+                            AutomationProperties.AutomationId="SettingsAutoBackupCheck"
+                            Grid.Column="1"
+                            VerticalAlignment="Bottom"
+                            Content="Arm automatic backup trigger when an authorized Android device connects" />
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            x:Name="SaveSettingsButton"
+                            AutomationProperties.AutomationId="SettingsSaveButton"
+                            Click="SaveSettingsButton_Click"
+                            Content="Save Settings"
+                            Style="{StaticResource AccentButtonStyle}" />
+                        <Button
+                            x:Name="ApplyRetentionAllButton"
+                            AutomationProperties.AutomationId="SettingsApplyRetentionButton"
+                            Click="ApplyRetentionAllButton_Click"
+                            Content="Apply Retention to All Devices Now" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Transport & Appearance -->
+            <Border Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <StackPanel Spacing="12">
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="ADB, Companion LAN &amp; Appearance" />
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.5*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="100" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                            x:Name="CustomAdbPathBox"
+                            AutomationProperties.AutomationId="SettingsCustomAdbBox"
+                            Header="Custom adb.exe Path (leave blank for auto-detection)"
+                            PlaceholderText="e.g. C:\Users\you\AppData\Local\Android\Sdk\platform-tools\adb.exe" />
+                        <TextBox
+                            x:Name="DefaultLanHostBox"
+                            AutomationProperties.AutomationId="SettingsLanHostBox"
+                            Grid.Column="1"
+                            Header="Default Companion LAN IP" />
+                        <TextBox
+                            x:Name="DefaultLanPortBox"
+                            AutomationProperties.AutomationId="SettingsLanPortBox"
+                            Grid.Column="2"
+                            Header="Port"
+                            Text="8742" />
+                    </Grid>
+
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="220" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox
+                            x:Name="ThemeComboBox"
+                            AutomationProperties.AutomationId="SettingsThemeComboBox"
+                            HorizontalAlignment="Stretch"
+                            Header="Application Theme"
+                            SelectionChanged="ThemeComboBox_SelectionChanged">
+                            <ComboBoxItem Content="Use System Setting" Tag="System" />
+                            <ComboBoxItem Content="Dark" Tag="Dark" />
+                            <ComboBoxItem Content="Light" Tag="Light" />
+                        </ComboBox>
+                        <Button
+                            x:Name="ClearPairingTokensButton"
+                            AutomationProperties.AutomationId="SettingsClearTokensButton"
+                            Grid.Column="1"
+                            VerticalAlignment="Bottom"
+                            Click="ClearPairingTokensButton_Click"
+                            Content="Clear Saved Pairing Tokens" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Privacy & Architecture Summary -->
+            <Border Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="About ARCHEION" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="ARCHEION v1.0.0 — 100% local-first, zero-telemetry Android backup and verification engine. Uses non-root Android MediaStore/Contacts/Calendar/SAF APIs over USB ADB or authenticated Companion LAN bridge, storing verified SHA-256 content-addressable objects with chunked AES-256-GCM encryption."
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </Page>

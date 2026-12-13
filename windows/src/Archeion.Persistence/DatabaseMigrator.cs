@@ -37,6 +37,11 @@ public sealed class DatabaseMigrator
             ApplyMigration1(connection, transaction);
         }
 
+        if (currentVersion < 2)
+        {
+            ApplyMigration2(connection, transaction);
+        }
+
         transaction.Commit();
     }
 
@@ -159,6 +164,34 @@ public sealed class DatabaseMigrator
             -- Record migration
             INSERT INTO repository_migrations (version, applied_at_utc, description)
             VALUES (1, datetime('now'), 'Baseline schema for ARCHEION repository');
+        ";
+        cmd.ExecuteNonQuery();
+    }
+
+    private static void ApplyMigration2(SqliteConnection connection, SqliteTransaction transaction)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText = @"
+            ALTER TABLE devices ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0;
+
+            CREATE TABLE IF NOT EXISTS job_events (
+                id TEXT PRIMARY KEY,
+                job_id TEXT NOT NULL,
+                job_type TEXT NOT NULL,
+                device_id TEXT,
+                status TEXT NOT NULL,
+                message TEXT NOT NULL,
+                total_items INTEGER NOT NULL DEFAULT 0,
+                total_bytes INTEGER NOT NULL DEFAULT 0,
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                created_at_utc TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_job_events_created_at ON job_events(created_at_utc DESC);
+
+            INSERT INTO repository_migrations (version, applied_at_utc, description)
+            VALUES (2, datetime('now'), 'Add device archiving and job activity history ledger');
         ";
         cmd.ExecuteNonQuery();
     }

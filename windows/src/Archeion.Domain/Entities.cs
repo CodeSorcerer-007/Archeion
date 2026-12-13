@@ -51,9 +51,11 @@ public sealed record BackupPlan
     public Guid PlanId { get; init; } = Guid.NewGuid();
     public Guid DeviceId { get; init; }
     public Guid RepositoryId { get; init; }
+    public Guid? ParentSnapshotId { get; init; }
     public DateTimeOffset CreatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
     public HashSet<BackupCategory> SelectedCategories { get; init; } = new();
     public List<string> CustomFolders { get; init; } = new();
+    public List<string> Exclusions { get; init; } = new();
     public long EstimatedTotalBytes { get; init; }
     public long EstimatedTotalItems { get; init; }
 }
@@ -72,6 +74,7 @@ public sealed record SnapshotRecord
     public VerificationStatus VerificationStatus { get; set; } = VerificationStatus.Unverified;
     public List<BackupCategory> IncludedCategories { get; init; } = new();
     public List<BackupItemRecord> Items { get; init; } = new();
+    public List<string> Warnings { get; init; } = new();
 }
 
 public sealed record BackupItemRecord

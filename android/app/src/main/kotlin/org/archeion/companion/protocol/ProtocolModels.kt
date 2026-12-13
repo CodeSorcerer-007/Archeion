@@ -6,7 +6,9 @@ import kotlinx.serialization.Serializable
 data class HandshakeRequest(
     val clientName: String,
     val clientVersion: String,
-    val protocolVersion: String = "1.0.0"
+    val protocolVersion: String = "1.0.0",
+    val clientId: String? = null,
+    val pairingToken: String? = null
 )
 
 @Serializable
@@ -16,7 +18,43 @@ data class HandshakeResponse(
     val protocolVersion: String = "1.0.0",
     val deviceFingerprint: String,
     val accepted: Boolean,
-    val sessionToken: String
+    val sessionToken: String,
+    val pairingRequired: Boolean = false
+)
+
+@Serializable
+data class PairingRequest(
+    val clientId: String,
+    val clientName: String,
+    val pairingPin: String
+)
+
+@Serializable
+data class PairingResponse(
+    val accepted: Boolean,
+    val pairingToken: String = "",
+    val errorMessage: String? = null
+)
+
+@Serializable
+data class StartBackupAck(
+    val accepted: Boolean,
+    val requestedCategories: List<String>
+)
+
+@Serializable
+data class RestoreStartRequest(
+    val sessionToken: String,
+    val totalItems: Long,
+    val conflictPolicy: String = "Skip"
+)
+
+@Serializable
+data class RestoreCompleteSummary(
+    val restoredItems: Long,
+    val skippedItems: Long,
+    val failedItems: Long,
+    val message: String
 )
 
 @Serializable

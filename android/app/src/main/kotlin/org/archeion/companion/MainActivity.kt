@@ -1,7 +1,6 @@
 package org.archeion.companion
 
 import android.Manifest
-import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -14,8 +13,6 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import org.archeion.companion.service.TransferForegroundService
 import org.archeion.companion.ui.MainViewModel
 import org.archeion.companion.ui.screens.*
 import org.archeion.companion.ui.theme.ArcheionCompanionTheme
@@ -25,7 +22,7 @@ enum class Screen(val title: String) {
     Capabilities("Capabilities"),
     Permissions("Permissions"),
     Transfer("Live Transfer"),
-    LocalExport("Export & Tools")
+    LocalExport("Export & Restore")
 }
 
 class MainActivity : ComponentActivity() {
@@ -41,25 +38,28 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Request initial required permissions
-        checkAndRequestPermissions()
-
+        // Do NOT present a permission wall on launch. Request permissions contextually when user starts a feature.
         setContent {
             ArcheionCompanionTheme {
                 MainAppScaffold(
                     viewModel = viewModel,
-                    onRequestPermissions = { checkAndRequestPermissions() }
+                    onRequestReadPermissions = { requestReadPermissions() },
+                    onRequestRestorePermissions = { requestRestorePermissions() },
+                    onRequestSinglePermission = { perm -> requestPermissionsLauncher.launch(arrayOf(perm)) }
                 )
             }
         }
     }
 
-    private fun checkAndRequestPermissions() {
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshCapabilities()
+    }
+
+    private fun requestReadPermissions() {
         val permissions = mutableListOf(
             Manifest.permission.READ_CONTACTS,
-            Manifest.permission.WRITE_CONTACTS,
-            Manifest.permission.READ_CALENDAR,
-            Manifest.permission.WRITE_CALENDAR
+            Manifest.permission.READ_CALENDAR
         )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -73,13 +73,23 @@ class MainActivity : ComponentActivity() {
 
         requestPermissionsLauncher.launch(permissions.toTypedArray())
     }
+
+    private fun requestRestorePermissions() {
+        val permissions = arrayOf(
+            Manifest.permission.WRITE_CONTACTS,
+            Manifest.permission.WRITE_CALENDAR
+        )
+        requestPermissionsLauncher.launch(permissions)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainAppScaffold(
     viewModel: MainViewModel,
-    onRequestPermissions: () -> Unit
+    onRequestReadPermissions: () -> Unit,
+    onRequestRestorePermissions: () -> Unit,
+    onRequestSinglePermission: (String) -> Unit
 ) {
     var currentScreen by remember { mutableStateOf(Screen.Dashboard) }
 
@@ -139,9 +149,14 @@ fun MainAppScaffold(
                 .padding(paddingValues)
         ) {
             when (currentScreen) {
-                Screen.Dashboard -> DashboardScreen(viewModel)
+                Screen.Dashboard -> DashboardScreen(viewModel, onGoToPermissions = { currentScreen = Screen.Permissions })
                 Screen.Capabilities -> CapabilitiesScreen(viewModel)
-                Screen.Permissions -> PermissionsScreen(viewModel, onRequestPermissions)
+                Screen.Permissions -> PermissionsScreen(
+                    viewModel = viewModel,
+                    onRequestReadPermissions = onRequestReadPermissions,
+                    onRequestRestorePermissions = onRequestRestorePermissions,
+                    onRequestSinglePermission = onRequestSinglePermission
+                )
                 Screen.Transfer -> TransferScreen(viewModel)
                 Screen.LocalExport -> ExportScreen(viewModel)
             }

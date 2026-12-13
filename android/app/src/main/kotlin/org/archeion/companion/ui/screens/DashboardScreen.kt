@@ -10,15 +10,27 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.archeion.companion.network.BridgeState
 import org.archeion.companion.ui.MainViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
-fun DashboardScreen(viewModel: MainViewModel) {
+fun DashboardScreen(
+    viewModel: MainViewModel,
+    onGoToPermissions: () -> Unit = {}
+) {
     val bridgeState by viewModel.bridgeState.collectAsState()
     val capabilities by viewModel.capabilities.collectAsState()
     val inventory by viewModel.inventory.collectAsState()
+    val welcomeDismissed by viewModel.welcomeDismissed.collectAsState()
+    val activePin by viewModel.activePin.collectAsState()
+    val trustedHosts by viewModel.trustedHosts.collectAsState()
+    val requireUsbPairing by viewModel.requireUsbPairing.collectAsState()
+    val lanIp by viewModel.lanIpAddress.collectAsState()
     val scrollState = rememberScrollState()
 
     var selectedCategoryInfo by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -30,6 +42,32 @@ fun DashboardScreen(viewModel: MainViewModel) {
             .verticalScroll(scrollState),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        if (!welcomeDismissed) {
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                        Text("Welcome to ARCHEION Companion", style = MaterialTheme.typography.titleMedium)
+                    }
+                    Text(
+                        "100% local, offline-first personal backup companion. Zero cloud, zero accounts, zero telemetry. Permissions are only requested when you choose a feature.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = onGoToPermissions) {
+                            Text("Review Access")
+                        }
+                        TextButton(onClick = { viewModel.dismissWelcome() }) {
+                            Text("Dismiss")
+                        }
+                    }
+                }
+            }
+        }
+
         // Status Card
         ElevatedCard(
             modifier = Modifier.fillMaxWidth(),
@@ -64,9 +102,9 @@ fun DashboardScreen(viewModel: MainViewModel) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = when (bridgeState) {
-                        BridgeState.Transferring -> "Actively streaming data chunks to ARCHEION Desktop."
-                        BridgeState.Connected -> "Connected to ARCHEION Desktop on port 8742 (ADB reverse ready)."
-                        BridgeState.Listening -> "Listening on 127.0.0.1:8742. Connect via USB (ADB) or local Wi-Fi."
+                        BridgeState.Transferring -> "Actively streaming verified data chunks to ARCHEION Desktop."
+                        BridgeState.Connected -> "Connected to ARCHEION Desktop on port 8742."
+                        BridgeState.Listening -> "USB Loopback: 127.0.0.1:8742\nWi-Fi LAN: ${lanIp?.let { "$it:8742 (Pairing PIN required)" } ?: "Wi-Fi not connected"}"
                         BridgeState.Stopped -> "Bridge service is offline."
                     },
                     style = MaterialTheme.typography.bodyMedium
@@ -75,11 +113,77 @@ fun DashboardScreen(viewModel: MainViewModel) {
                     Spacer(modifier = Modifier.height(8.dp))
                     AssistChip(
                         onClick = {},
-                        label = { Text("mDNS LAN Auto-Discovery: _archeion._tcp") },
+                        label = { Text("mDNS LAN Discovery: _archeion._tcp") },
                         leadingIcon = {
                             Icon(Icons.Default.Wifi, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
                     )
+                }
+            }
+        }
+
+        // Pairing & Trusted Hosts Card
+        OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("Desktop Pairing & Trust", style = MaterialTheme.typography.titleSmall)
+                }
+                Text(
+                    "Wi-Fi LAN connections always require explicit 6-digit PIN pairing. USB ADB relies on Android USB debugging RSA trust unless toggled below.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                activePin?.let { (pin, expiresAt) ->
+                    val expStr = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(expiresAt))
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Active Pairing PIN (expires $expStr)", style = MaterialTheme.typography.labelSmall)
+                            Text(pin, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Require PIN on USB ADB", style = MaterialTheme.typography.bodySmall)
+                    Switch(
+                        checked = requireUsbPairing,
+                        onCheckedChange = { viewModel.setRequireUsbPairing(it) }
+                    )
+                }
+
+                FilledTonalButton(
+                    onClick = { viewModel.generatePairingPin() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Pin, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (activePin != null) "Regenerate 6-Digit Pairing PIN" else "Generate 6-Digit Pairing PIN")
+                }
+
+                if (trustedHosts.isNotEmpty()) {
+                    HorizontalDivider()
+                    Text("Paired Desktop Hosts (${trustedHosts.size})", style = MaterialTheme.typography.labelMedium)
+                    trustedHosts.forEach { host ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(host.clientName, style = MaterialTheme.typography.bodyMedium)
+                                Text("ID: ${host.clientId.take(16)}...", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(onClick = { viewModel.revokeTrustedHost(host.clientId) }) {
+                                Text("Revoke", color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -104,34 +208,36 @@ fun DashboardScreen(viewModel: MainViewModel) {
                 Text("Tap any category to inspect preservation details", style = MaterialTheme.typography.labelSmall)
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     InventoryStatItem("Photos", inventory.photosCount, Icons.Default.PhotoLibrary) {
-                        selectedCategoryInfo = "Photos & Images" to "${inventory.photosCount} photos discovered in DCIM/Camera via MediaStore.\n\nPreserved in full resolution with original EXIF metadata intact."
+                        selectedCategoryInfo = "Photos & Images" to "${inventory.photosCount} photos indexed via MediaStore (preserving relative paths & EXIF)."
                     }
                     InventoryStatItem("Videos", inventory.videosCount, Icons.Default.VideoLibrary) {
-                        selectedCategoryInfo = "Videos" to "${inventory.videosCount} video recordings discovered via MediaStore.\n\nPreserved without lossy transcoding or recompression."
+                        selectedCategoryInfo = "Videos" to "${inventory.videosCount} video recordings discovered via MediaStore (chunked streaming, zero transcoding)."
                     }
                     InventoryStatItem("Audio", inventory.audioCount, Icons.Default.Audiotrack) {
-                        selectedCategoryInfo = "Audio & Music" to "${inventory.audioCount} audio files discovered.\n\nIncludes voice recordings, downloaded music, and podcasts."
+                        selectedCategoryInfo = "Audio & Music" to "${inventory.audioCount} audio files discovered."
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     InventoryStatItem("Contacts", inventory.contactsCount, Icons.Default.Contacts) {
-                        selectedCategoryInfo = "Contacts" to "${inventory.contactsCount} contacts indexed.\n\nPreserved via RFC 6350 / vCard 3.0 standard with phones, emails, and postal addresses."
+                        selectedCategoryInfo = "Contacts" to "${inventory.contactsCount} contacts indexed for RFC 6350 vCard 3.0 export/restore."
                     }
                     InventoryStatItem("Calendar", inventory.calendarEventsCount, Icons.Default.CalendarMonth) {
-                        selectedCategoryInfo = "Calendar Events" to "${inventory.calendarEventsCount} calendar events indexed.\n\nPreserved via RFC 5545 / iCalendar 2.0 with UTC event timestamps and recurrence rules."
+                        selectedCategoryInfo = "Calendar Events" to "${inventory.calendarEventsCount} events indexed for RFC 5545 iCalendar 2.0 export/restore."
                     }
                     InventoryStatItem("Apps", inventory.installedAppsCount, Icons.Default.Apps) {
-                        selectedCategoryInfo = "Installed Applications" to "${inventory.installedAppsCount} installed packages cataloged.\n\nPreserves complete application registry (package name, version codes, SDK targets) and extractable base APKs."
+                        selectedCategoryInfo = "Installed Applications" to "${inventory.installedAppsCount} packages cataloged; non-system base APKs can be archived."
                     }
+                }
+                if (inventory.safFoldersCount > 0) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        "SAF Authorized Folders: ${inventory.safFoldersCount} (${inventory.safFilesCount} files indexed)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
@@ -145,7 +251,7 @@ fun DashboardScreen(viewModel: MainViewModel) {
                     Text("Model: ${cap.manufacturer} ${cap.model}")
                     Text("Android: ${cap.androidVersion} (API ${cap.apiLevel})")
                     Text("Root Status: ${if (cap.isRooted) "Rooted" else "Standard Non-Root (Sandbox Enforced)"}")
-                    Text("Build: ${cap.buildFingerprint.take(35)}...")
+                    Text("Build: ${cap.buildFingerprint.take(40)}...")
                 } ?: Text("Querying device hardware identity...")
             }
         }
@@ -186,7 +292,6 @@ fun DashboardScreen(viewModel: MainViewModel) {
         }
     }
 
-    // Detail dialog when an inventory item is tapped
     selectedCategoryInfo?.let { (title, description) ->
         AlertDialog(
             onDismissRequest = { selectedCategoryInfo = null },
@@ -223,10 +328,7 @@ private fun InventoryStatItem(
             modifier = Modifier.size(24.dp)
         )
         Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.titleMedium
-        )
+        Text(text = count.toString(), style = MaterialTheme.typography.titleMedium)
         Text(
             text = title,
             style = MaterialTheme.typography.labelSmall,

@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8" ?>
 <Page
     x:Class="Archeion_App.Pages.ComparePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -7,31 +6,136 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ScrollViewer Padding="24,16,24,24">
-        <StackPanel Spacing="20" MaxWidth="1000" HorizontalAlignment="Left">
+    <ScrollViewer Padding="28">
+        <StackPanel Spacing="18">
             <StackPanel Spacing="4">
-                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Compare Snapshots" FontWeight="SemiBold" />
-                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           Text="Two-snapshot differential analysis: Added, Removed, Modified, Renamed, and Unchanged items." />
+                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Compare Snapshots" />
+                <TextBlock
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="Compare any two backups by SHA-256 content identity to review added, modified, removed, renamed, and unchanged files."
+                    TextWrapping="Wrap" />
             </StackPanel>
 
-            <TextBlock x:Name="TxtSummary" Text="Select two snapshots to compute differences." Style="{StaticResource BodyTextBlockStyle}" />
+            <Border Padding="12,10" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <TextBlock x:Name="CompareStatusText" AutomationProperties.AutomationId="CompareStatusText" Text="Ready" TextWrapping="Wrap" />
+            </Border>
 
-            <ListView x:Name="ListDifferences" Height="400"
-                      BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" CornerRadius="8">
-                <ListView.ItemTemplate>
-                    <DataTemplate>
-                        <Grid Padding="8" ColumnSpacing="16">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="140" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding ChangeType}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Text="{Binding LogicalPath}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        </Grid>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
+            <Border Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="180" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <ComboBox
+                        x:Name="BaseSnapshotComboBox"
+                        AutomationProperties.AutomationId="CompareBaseComboBox"
+                        HorizontalAlignment="Stretch"
+                        Header="Baseline Snapshot (Older)"
+                        SelectionChanged="BaseSnapshotComboBox_SelectionChanged">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Title}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <ComboBox
+                        x:Name="TargetSnapshotComboBox"
+                        AutomationProperties.AutomationId="CompareTargetComboBox"
+                        Grid.Column="1"
+                        HorizontalAlignment="Stretch"
+                        Header="Target Snapshot (Newer)"
+                        SelectionChanged="TargetSnapshotComboBox_SelectionChanged">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Title}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <ComboBox
+                        x:Name="ChangeFilterComboBox"
+                        AutomationProperties.AutomationId="CompareFilterComboBox"
+                        Grid.Column="2"
+                        HorizontalAlignment="Stretch"
+                        Header="Filter Change Type"
+                        SelectionChanged="ChangeFilterComboBox_SelectionChanged">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <Button
+                        x:Name="CompareRunButton"
+                        AutomationProperties.AutomationId="CompareRunButton"
+                        Grid.Column="3"
+                        VerticalAlignment="Bottom"
+                        Click="CompareRunButton_Click"
+                        Content="Compare Snapshots"
+                        Style="{StaticResource AccentButtonStyle}" />
+                </Grid>
+            </Border>
+
+            <Border Padding="14" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <TextBlock
+                    x:Name="CompareSummaryText"
+                    AutomationProperties.AutomationId="CompareSummaryText"
+                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                    Text="Select snapshots and click Compare Snapshots."
+                    TextWrapping="Wrap" />
+            </Border>
+
+            <Border Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                <StackPanel Spacing="10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Differences" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <Button
+                                x:Name="ExportBaseVersionButton"
+                                AutomationProperties.AutomationId="CompareExportBaseButton"
+                                Click="ExportBaseVersionButton_Click"
+                                Content="Export Baseline Version" />
+                            <Button
+                                x:Name="ExportTargetVersionButton"
+                                AutomationProperties.AutomationId="CompareExportTargetButton"
+                                Click="ExportTargetVersionButton_Click"
+                                Content="Export Target Version" />
+                        </StackPanel>
+                    </Grid>
+
+                    <ListView
+                        x:Name="DiffListView"
+                        AutomationProperties.AutomationId="CompareDiffListView"
+                        MaxHeight="420"
+                        SelectionChanged="DiffListView_SelectionChanged"
+                        SelectionMode="Single">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Padding="0,6" ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{Binding ChangeLabel}" />
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Text="{Binding LogicalPath}" TextWrapping="Wrap" />
+                                        <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{Binding DetailText}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </Page>

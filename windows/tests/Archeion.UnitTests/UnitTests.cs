@@ -116,4 +116,39 @@ public class UnitTests
         Assert.Equal(1, diff.AddedCount);
         Assert.Equal(1, diff.RemovedCount);
     }
+
+    [Fact]
+    public void CapabilityEvaluator_UntestedNullPermissions_ReturnsNotTested_And_Android14PartialAccess()
+    {
+        var evaluator = new CapabilityEvaluator();
+        var device12 = new DeviceRecord
+        {
+            Manufacturer = "Google",
+            Model = "Pixel 3a XL",
+            AndroidVersion = "12",
+            ApiLevel = 32
+        };
+
+        var untested = evaluator.Evaluate(device12, grantedPermissions: null);
+        Assert.Equal(CapabilityStatus.NotTested, untested.GetStatus(BackupCategory.Photos));
+        Assert.Equal(CapabilityStatus.NotTested, untested.GetStatus(BackupCategory.Contacts));
+        Assert.Equal(CapabilityStatus.Available, untested.GetStatus(BackupCategory.AppInventory));
+
+        var device14 = new DeviceRecord
+        {
+            Manufacturer = "Google",
+            Model = "Pixel 8",
+            AndroidVersion = "14",
+            ApiLevel = 34
+        };
+        var partialPerms = new Dictionary<string, bool>
+        {
+            ["READ_MEDIA_IMAGES"] = false,
+            ["READ_MEDIA_VISUAL_USER_SELECTED"] = true,
+            ["READ_CONTACTS"] = true
+        };
+        var partialAssessment = evaluator.Evaluate(device14, partialPerms);
+        Assert.Equal(CapabilityStatus.PartialAccess, partialAssessment.GetStatus(BackupCategory.Photos));
+        Assert.Equal(CapabilityStatus.AvailableWithPermission, partialAssessment.GetStatus(BackupCategory.Contacts));
+    }
 }

@@ -1,20 +1,30 @@
 # ARCHEION — User Guide
 
 ## 1. Quick Start
-1. **Launch ARCHEION Desktop:**
-   - On first launch, create a new local repository on an internal drive or external SSD.
-   - Choose whether to enable AES-256-GCM encryption. If encrypting, record your recovery key safely.
-2. **Connect your Android Device:**
-   - Connect via USB with USB Debugging enabled (or install the ARCHEION Companion APK).
-   - If prompted on your phone, authorize the USB Debugging connection.
-3. **Audit Capabilities:**
-   - View truthful capabilities probed directly from the device and current permissions.
-4. **Create a Backup Plan:**
-   - Select categories (Photos, Videos, Audio, Documents, Contacts, Calendar, App Inventory, APKs).
-   - Click **Start Backup**. Watch real-time streaming progress, verified chunk hashes, and manifest creation.
-5. **Explore & Verify:**
-   - Use **Backup Explorer** to browse files offline without reconnecting the phone.
-   - Export any file with verified SHA-256 integrity.
-6. **Compare & Restore:**
-   - Compare snapshots over time to inspect added, changed, or deleted items.
-   - Perform safe, conflict-aware restores with pre-flight previews.
+
+1. **Create or Unlock a Local Vault (`Overview`):**
+   - Launch **ARCHEION** on Windows.
+   - Choose a local folder or external drive path, enter a vault password for chunked **AES-256-GCM** encryption (recommended), and click **Create New Vault**.
+   - **Save your 256-bit Emergency Recovery Key** displayed in the banner immediately. It is not stored in plaintext on disk and can unlock the vault if you forget your password.
+   - Alternatively, you can unlock an existing vault using either your password or your recovery key, or lock it anytime from **Lock Vault**.
+
+2. **Connect & Pair Your Android Device (`Devices & Discovery`):**
+   - **USB ADB (Recommended):** Enable USB Debugging on Android, install and open **ARCHEION Companion**, connect via USB, and click **Scan USB & mDNS** (plus **ADB Forward 8742** or **Install / Launch Companion** if needed).
+   - **Wi-Fi LAN Mode:** Enter the Wi-Fi IP displayed on the Companion **Home** card (`e.g., 192.168.x.x`), click **Probe LAN**, tap **Generate 6-Digit Pairing PIN** on your phone, enter the 6 digits on Windows, and click **Pair Device**.
+   - Click **Register & Audit Selected** to save the hardware profile and inspect live non-root permissions for every category.
+
+3. **Run Verified Backups (`Backup Studio`):**
+   - Select your categories (`DeviceIdentity`, `Contacts`, `Calendar`, `AppInventory`, `Documents`, `Downloads`, `Audio`, `Photos`, `Videos`, `UserFolders` authorized via SAF on Android, or `Apks`) and optional ADB custom paths / exclusion patterns (`*.tmp, */.thumbnails/*`).
+   - Click **Build Plan Preview**, verify the capability warning banner, then click **Start Backup Now** (you can cancel safely anytime from Windows or the Android notification/Transfer screen).
+
+4. **Verify, Export Portable Bundles & Explore Offline (`Backups & Snapshots`, `Backup Explorer`, `Compare Snapshots`):**
+   - In **Backups & Snapshots**, verify cryptographic integrity (**Verify SHA-256**), enforce snapshot retention policies, export unencrypted self-contained portable bundles, or import a bundle into another vault.
+   - In **Backup Explorer**, search/filter items without connecting your phone, inspect SHA-256 digests, preview text/vCard/iCalendar/JSON/images directly, and export single files.
+   - In **Compare Snapshots**, select any two backups to inspect `Added`, `Modified`, `RemovedFromSource`, `Renamed`, and `Unchanged` items.
+
+5. **Conflict-Aware Restore (`Restore & Migration`):**
+   - **Restore to Local Windows Folder:** Choose `Skip Existing`, `Rename Conflicting File`, `Merge Folders`, or `Replace Existing`, click **Preview Restore Plan** to inspect conflicts, then **Execute Restore**.
+   - **Restore to Connected Android Device:** Media/documents are placed cleanly under `/sdcard/Download/Archeion_Restored/` preserving relative folders without touching app private sandboxes; `.vcf` contacts and `.ics` calendar events support duplicate-aware Android provider import.
+
+6. **Health Maintenance & Preferences (`Activity & Diagnostics`, `Settings`):**
+   - Run **Full Integrity Scan**, clean orphan staging files, garbage-collect unreferenced CAS objects, export redacted JSON diagnostic bundles, relocate your active vault to a larger drive, or configure default retention and theme preferences.

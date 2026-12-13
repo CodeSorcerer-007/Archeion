@@ -171,6 +171,119 @@ public class BridgeClientTests
         if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
     }
 
+    [Fact]
+    public async Task BridgeClient_Pairing_And_RestoreItems_SucceedsAgainstMockServer()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        var payloadBytes = Encoding.UTF8.GetBytes("RESTORE-PAYLOAD-STREAM-DATA-123456");
+        var shaHex = Convert.ToHexStringLower(SHA256.HashData(payloadBytes));
+
+        var serverTask = Task.Run(async () =>
+        {
+            using var client = await listener.AcceptTcpClientAsync();
+            using var stream = client.GetStream();
+
+            // 1. Handshake (requires pairing)
+            var (_, type1, _, seq1, _) = await ReadPacketAsync(stream);
+            Assert.Equal(ArcheionBridgeClient.MsgHandshakeRequest, type1);
+            var hsResp = JsonSerializer.Serialize(new
+            {
+                serverName = "MockCompanion",
+                serverVersion = "1.0.0",
+                accepted = false,
+                pairingRequired = true,
+                sessionToken = "",
+                deviceFingerprint = "mock/device"
+            });
+            await SendPacketAsync(stream, ArcheionBridgeClient.MsgHandshakeResponse, Encoding.UTF8.GetBytes(hsResp), seq1);
+
+            // 2. Pair Request
+            var (_, type2, _, seq2, pairPayload) = await ReadPacketAsync(stream);
+            Assert.Equal(ArcheionBridgeClient.MsgPairingRequest, type2);
+            var pairDoc = JsonDocument.Parse(pairPayload);
+            Assert.Equal("654321", pairDoc.RootElement.GetProperty("pairingPin").GetString());
+            var pairResp = JsonSerializer.Serialize(new
+            {
+                accepted = true,
+                pairingToken = "paired-tok-xyz",
+                errorMessage = (string?)null
+            });
+            await SendPacketAsync(stream, ArcheionBridgeClient.MsgPairingResponse, Encoding.UTF8.GetBytes(pairResp), seq2);
+
+            // 3. Handshake 2 (with token)
+            var (_, type3, _, seq3, _) = await ReadPacketAsync(stream);
+            Assert.Equal(ArcheionBridgeClient.MsgHandshakeRequest, type3);
+            var hsOk = JsonSerializer.Serialize(new
+            {
+                serverName = "MockCompanion",
+                serverVersion = "1.0.0",
+                accepted = true,
+                pairingRequired = false,
+                sessionToken = "sess-ok",
+                deviceFingerprint = "mock/device"
+            });
+            await SendPacketAsync(stream, ArcheionBridgeClient.MsgHandshakeResponse, Encoding.UTF8.GetBytes(hsOk), seq3);
+
+            // 4. Restore Start -> Start Ack -> Item Header -> Chunk Data (send Chunk Ack) -> Item End -> Complete
+            var (_, type4, _, seq4, _) = await ReadPacketAsync(stream);
+            Assert.Equal(ArcheionBridgeClient.MsgRestoreStart, type4);
+            await SendPacketAsync(stream, ArcheionBridgeClient.MsgRestoreChunkAck, Encoding.UTF8.GetBytes("""{"acknowledged":true}"""), seq4);
+            var (_, type5, _, _, _) = await ReadPacketAsync(stream);
+            Assert.Equal(ArcheionBridgeClient.MsgRestoreItemHeader, type5);
+            var (_, type6, _, seq6, chunk) = await ReadPacketAsync(stream);
+            Assert.Equal(ArcheionBridgeClient.MsgRestoreChunkData, type6);
+            Assert.Equal(payloadBytes, chunk);
+
+            var chunkAck = JsonSerializer.Serialize(new
+            {
+                sequenceNumber = 0,
+                bytesReceived = chunk.Length,
+                sha256Chunk = shaHex,
+                acknowledged = true
+            });
+            await SendPacketAsync(stream, ArcheionBridgeClient.MsgRestoreChunkAck, Encoding.UTF8.GetBytes(chunkAck), seq6);
+
+            var (_, type7, _, _, _) = await ReadPacketAsync(stream);
+            Assert.Equal(ArcheionBridgeClient.MsgRestoreItemEnd, type7);
+
+            var complete = JsonSerializer.Serialize(new
+            {
+                restoredItems = 1L,
+                skippedItems = 0L,
+                failedItems = 0L,
+                message = "Mock restore complete"
+            });
+            await SendPacketAsync(stream, ArcheionBridgeClient.MsgRestoreComplete, Encoding.UTF8.GetBytes(complete), 0);
+        });
+
+        using var bridge = new ArcheionBridgeClient();
+        Assert.True(await bridge.ConnectAsync("127.0.0.1", port));
+
+        var hs1 = await bridge.HandshakeAsync("Desktop", "1.0.0", "cid-1", null);
+        Assert.False(hs1.Accepted);
+        Assert.True(hs1.PairingRequired);
+
+        var pair = await bridge.PairAsync("654321", "cid-1", "Desktop");
+        Assert.True(pair.Accepted);
+        Assert.Equal("paired-tok-xyz", pair.PairingToken);
+
+        var hs2 = await bridge.HandshakeAsync("Desktop", "1.0.0", "cid-1", pair.PairingToken);
+        Assert.True(hs2.Accepted);
+
+        var restoreRes = await bridge.RestoreItemsAsync(new[]
+        {
+            new RestoreStreamItem("Documents", "Documents/hello.txt", shaHex, _ => Task.FromResult<Stream>(new MemoryStream(payloadBytes)), payloadBytes.Length)
+        }, "Skip");
+        Assert.True(restoreRes.Success);
+        Assert.Equal(1, restoreRes.RestoredItems);
+
+        await serverTask;
+        listener.Stop();
+    }
+
     private static async Task<(ushort Version, ushort MessageType, int PayloadLength, uint SequenceNumber, byte[] Payload)> ReadPacketAsync(NetworkStream stream)
     {
         var hdr = new byte[ArcheionBinaryFraming.HeaderSize];

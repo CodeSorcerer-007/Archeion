@@ -6,13 +6,13 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:Archeion_App"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    Title="Archeion.App"
+    Title="ARCHEION"
     mc:Ignorable="d">
     <Window.SystemBackdrop>
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid>
+    <Grid x:Name="RootGrid">
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition Height="*" />
@@ -20,7 +20,8 @@
 
         <TitleBar
             x:Name="AppTitleBar"
-            Title="Archeion.App"
+            Title="ARCHEION"
+            Subtitle="Private Local-First Android Vault"
             BackRequested="TitleBar_BackRequested"
             IsBackButtonVisible="{x:Bind NavFrame.CanGoBack, Mode=OneWay}"
             IsPaneToggleButtonVisible="True"
@@ -28,6 +29,22 @@
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="Assets/AppIcon.ico" />
             </TitleBar.IconSource>
+            <TitleBar.RightHeader>
+                <Border
+                    Margin="0,0,12,0"
+                    Padding="10,4"
+                    VerticalAlignment="Center"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12">
+                    <TextBlock
+                        x:Name="SessionStatusBadge"
+                        AutomationProperties.AutomationId="SessionStatusBadge"
+                        FontSize="12"
+                        Text="Vault Locked / Closed" />
+                </Border>
+            </TitleBar.RightHeader>
         </TitleBar>
 
         <NavigationView
@@ -35,44 +52,71 @@
             Grid.Row="1"
             IsBackButtonVisible="Collapsed"
             IsPaneToggleButtonVisible="False"
+            OpenPaneLength="236"
+            PaneDisplayMode="Left"
             SelectionChanged="NavView_SelectionChanged">
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="Overview" IsSelected="True" Tag="home">
+                <NavigationViewItem
+                    AutomationProperties.AutomationId="NavOverview"
+                    Content="Overview"
+                    IsSelected="True"
+                    Tag="home">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE80F;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Devices &amp; Discovery" Tag="devices">
+                <NavigationViewItem
+                    AutomationProperties.AutomationId="NavDevices"
+                    Content="Devices &amp; Discovery"
+                    Tag="devices">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE8EA;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Backup Studio" Tag="backup">
+                <NavigationViewItem
+                    AutomationProperties.AutomationId="NavBackup"
+                    Content="Backup Studio"
+                    Tag="backup">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xEA3B;" />
+                        <FontIcon Glyph="&#xE7B8;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Backups &amp; Snapshots" Tag="snapshots">
+                <NavigationViewItem
+                    AutomationProperties.AutomationId="NavSnapshots"
+                    Content="Backups &amp; Snapshots"
+                    Tag="snapshots">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE81C;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Backup Explorer" Tag="explorer">
+                <NavigationViewItem
+                    AutomationProperties.AutomationId="NavExplorer"
+                    Content="Backup Explorer"
+                    Tag="explorer">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xED25;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Compare Snapshots" Tag="compare">
+                <NavigationViewItem
+                    AutomationProperties.AutomationId="NavCompare"
+                    Content="Compare Snapshots"
+                    Tag="compare">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE8D5;" />
+                        <FontIcon Glyph="&#xE8AB;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Restore &amp; Migration" Tag="restore">
+                <NavigationViewItem
+                    AutomationProperties.AutomationId="NavRestore"
+                    Content="Restore &amp; Migration"
+                    Tag="restore">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE896;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Activity &amp; Diagnostics" Tag="diagnostics">
+                <NavigationViewItem
+                    AutomationProperties.AutomationId="NavDiagnostics"
+                    Content="Activity &amp; Diagnostics"
+                    Tag="diagnostics">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xEC42;" />
                     </NavigationViewItem.Icon>
