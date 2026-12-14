@@ -15,10 +15,20 @@ public sealed partial class SettingsPage : Page
     {
         InitializeComponent();
         Loaded += SettingsPage_Loaded;
+        ActualThemeChanged += (_, _) => UpdateWordmarkForTheme();
+    }
+
+    private void UpdateWordmarkForTheme()
+    {
+        var uri = ActualTheme == ElementTheme.Light
+            ? "ms-appx:///Assets/ArcheionWordmarkLight.png"
+            : "ms-appx:///Assets/ArcheionWordmarkDark.png";
+        AboutWordmarkImage.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(uri));
     }
 
     private void SettingsPage_Loaded(object sender, RoutedEventArgs e)
     {
+        UpdateWordmarkForTheme();
         ViewModel.Refresh();
         SyncUi();
     }

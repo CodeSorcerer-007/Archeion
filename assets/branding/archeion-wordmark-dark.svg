@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="620" viewBox="0 0 1800 620" role="img" aria-labelledby="title desc">
+  <title id="title">ARCHEION dark wordmark</title>
+  <desc id="desc">ARCHEION, local-first backup, preservation and recovery, for dark backgrounds.</desc>
+  <g transform="translate(70 46) scale(.52)">
+    <path fill="#F3EBDD" fill-rule="evenodd" d="M214 842V426C214 245 347 112 512 112s298 133 298 314v416H700V426c0-115-78-204-188-204s-188 89-188 204v416H214Z"/>
+    <path fill="#C49A62" d="M379 383h266c16 0 29 13 29 29v32c0 16-13 29-29 29H379c-16 0-29-13-29-29v-32c0-16 13-29 29-29Z"/>
+    <path fill="#C49A62" d="M336 515h352c16 0 29 13 29 29v32c0 16-13 29-29 29H336c-16 0-29-13-29-29v-32c0-16 13-29 29-29Z"/>
+    <path fill="#C49A62" d="M379 647h266c16 0 29 13 29 29v32c0 16-13 29-29 29H379c-16 0-29-13-29-29v-32c0-16 13-29 29-29Z"/>
+    <path fill="#F3EBDD" d="M214 842h596v70H214z"/>
+  </g>
+  <text x="650" y="320" fill="#F3EBDD" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="154" font-weight="700" letter-spacing="17">ARCHEION</text>
+  <rect x="655" y="369" width="780" height="3" fill="#C49A62"/>
+  <text x="658" y="432" fill="#B9C0CA" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="31" font-weight="500" letter-spacing="7">PRIVATE BACKUP  /  PRESERVATION  /  RECOVERY</text>
+</svg>

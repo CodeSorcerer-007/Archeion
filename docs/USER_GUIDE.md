@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/branding/archeion-wordmark-dark-transparent-1800.png" />
+    <source media="(prefers-color-scheme: light)" srcset="../assets/branding/archeion-wordmark-transparent-1800.png" />
+    <img src="../assets/branding/archeion-wordmark-transparent-1800.png" alt="ARCHEION — Private Backup / Preservation / Recovery" width="440" />
+  </picture>
+</p>
+
 # ARCHEION — User Guide
 
 ## 1. Quick Start

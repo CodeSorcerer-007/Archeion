@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/archeion-wordmark-dark-transparent-1800.png" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/archeion-wordmark-transparent-1800.png" />
+    <img src="assets/branding/archeion-wordmark-transparent-1800.png" alt="ARCHEION — Private Backup / Preservation / Recovery" width="520" />
+  </picture>
+</p>
+
 # ARCHEION — Personal Android Backup, Preservation & Recovery System
 
 <p align="center">
@@ -28,3 +36,10 @@ ARCHEION is a free, local-first, private Windows WinUI 3 desktop application and
   gradle testDebugUnitTest assembleDebug --no-daemon
   ```
 - **Documentation:** See [`docs/STATUS.md`](docs/STATUS.md), [`docs/HARDWARE_TEST_MATRIX.md`](docs/HARDWARE_TEST_MATRIX.md), [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md), [`docs/TESTING.md`](docs/TESTING.md), and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## Brand Identity & Palette
+ARCHEION's visual mark depicts a protective archival vault enclosing three preserved data layers, shipped across both Windows (MSIX icons, tiles, splash, TitleBar, Overview, Settings) and Android (adaptive launcher icon, TopAppBar mark, Material 3 palette), with canonical SVG/PNG sources in [`assets/branding/`](assets/branding/).
+- **Deep Ink:** `#101927`
+- **Wordmark Ink:** `#142033`
+- **Architectural Ivory:** `#F3EBDD`
+- **Antique Brass:** `#C49A62`

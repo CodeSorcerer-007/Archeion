@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">ARCHEION mark</title>
+  <desc id="desc">A contemporary archival arch protecting three layered records.</desc>
+  <path fill="#142033" fill-rule="evenodd" d="M214 842V426C214 245 347 112 512 112s298 133 298 314v416H700V426c0-115-78-204-188-204s-188 89-188 204v416H214Z"/>
+  <path fill="#B88A4B" d="M379 383h266c16 0 29 13 29 29v32c0 16-13 29-29 29H379c-16 0-29-13-29-29v-32c0-16 13-29 29-29Z"/>
+  <path fill="#B88A4B" d="M336 515h352c16 0 29 13 29 29v32c0 16-13 29-29 29H336c-16 0-29-13-29-29v-32c0-16 13-29 29-29Z"/>
+  <path fill="#B88A4B" d="M379 647h266c16 0 29 13 29 29v32c0 16-13 29-29 29H379c-16 0-29-13-29-29v-32c0-16 13-29 29-29Z"/>
+  <path fill="#142033" d="M214 842h596v70H214z"/>
+</svg>

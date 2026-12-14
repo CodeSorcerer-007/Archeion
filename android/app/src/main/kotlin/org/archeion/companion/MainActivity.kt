@@ -7,12 +7,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import org.archeion.companion.ui.MainViewModel
 import org.archeion.companion.ui.screens.*
 import org.archeion.companion.ui.theme.ArcheionCompanionTheme
@@ -97,9 +103,21 @@ fun MainAppScaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text("ARCHEION", style = MaterialTheme.typography.titleMedium)
-                        Text(currentScreen.title, style = MaterialTheme.typography.bodySmall)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.archeion_brand_mark),
+                            contentDescription = "ARCHEION Logo",
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                        )
+                        Column {
+                            Text("ARCHEION", style = MaterialTheme.typography.titleMedium)
+                            Text(currentScreen.title, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

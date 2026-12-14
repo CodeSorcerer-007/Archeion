@@ -1,3 +1,6 @@
 <resources>
-    <style name="Theme.ArcheionCompanion" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.ArcheionCompanion" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#101927</item>
+        <item name="android:windowBackground">#101927</item>
+    </style>
 </resources>

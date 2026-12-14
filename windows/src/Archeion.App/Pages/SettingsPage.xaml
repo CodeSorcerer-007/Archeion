@@ -155,8 +155,14 @@
 
             <!-- Privacy & Architecture Summary -->
             <Border Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
-                <StackPanel Spacing="6">
+                <StackPanel Spacing="10">
                     <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="About ARCHEION" />
+                    <Image
+                        x:Name="AboutWordmarkImage"
+                        Height="72"
+                        HorizontalAlignment="Left"
+                        Source="ms-appx:///Assets/ArcheionWordmarkDark.png"
+                        Stretch="Uniform" />
                     <TextBlock
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Text="ARCHEION v1.0.0 — 100% local-first, zero-telemetry Android backup and verification engine. Uses non-root Android MediaStore/Contacts/Calendar/SAF APIs over USB ADB or authenticated Companion LAN bridge, storing verified SHA-256 content-addressable objects with chunked AES-256-GCM encryption."

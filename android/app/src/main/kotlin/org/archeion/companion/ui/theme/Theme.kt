@@ -1,18 +1,34 @@
 package org.archeion.companion.ui.theme
 
-import android.os.Build
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
 
 private val DarkColorScheme = darkColorScheme(
     primary = ArcheionDarkPrimary,
     onPrimary = ArcheionDarkOnPrimary,
     primaryContainer = ArcheionDarkPrimaryContainer,
+    onPrimaryContainer = ArcheionDarkOnPrimaryContainer,
+    secondary = ArcheionDarkSecondary,
+    onSecondary = ArcheionDarkOnSecondary,
+    secondaryContainer = ArcheionDarkSecondaryContainer,
+    onSecondaryContainer = ArcheionDarkOnSecondaryContainer,
+    tertiary = ArcheionBrass,
+    tertiaryContainer = ArcheionDarkTertiaryContainer,
+    onTertiaryContainer = ArcheionDarkOnTertiaryContainer,
     background = ArcheionDarkBackground,
+    onBackground = ArcheionDarkOnSurface,
     surface = ArcheionDarkSurface,
-    onSurface = ArcheionDarkOnSurface
+    onSurface = ArcheionDarkOnSurface,
+    surfaceVariant = ArcheionDarkSurfaceVariant,
+    onSurfaceVariant = ArcheionDarkOnSurfaceVariant
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -24,25 +40,31 @@ private val LightColorScheme = lightColorScheme(
     onSecondary = ArcheionOnSecondary,
     secondaryContainer = ArcheionSecondaryContainer,
     onSecondaryContainer = ArcheionOnSecondaryContainer,
+    tertiary = ArcheionBrass,
+    tertiaryContainer = ArcheionTertiaryContainer,
+    onTertiaryContainer = ArcheionOnTertiaryContainer,
     background = ArcheionBackground,
     onBackground = ArcheionOnBackground,
     surface = ArcheionSurface,
-    onSurface = ArcheionOnSurface
+    onSurface = ArcheionOnSurface,
+    surfaceVariant = ArcheionSurfaceVariant,
+    onSurfaceVariant = ArcheionOnSurfaceVariant
 )
 
 @Composable
 fun ArcheionCompanionTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window
+            if (window != null) {
+                window.statusBarColor = ArcheionDeepInk.toArgb()
+            }
         }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
     }
 
     MaterialTheme(
