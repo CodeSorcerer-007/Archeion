@@ -30,6 +30,7 @@ build/
 android/app/build/
 android/.gradle/
 *.apk
+!releases/*.apk
 *.aab
 local.properties
 .idea/

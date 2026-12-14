@@ -1,0 +1,145 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #101927;
+      font-family: "Inter", sans-serif;
+      color: #f3ebdd;
+    }
+    .seal-stage {
+      position: absolute;
+      inset: 0;
+      padding: 84px 136px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 36px;
+      background: radial-gradient(circle at 50% 44%, rgba(52, 211, 153, 0.12) 0%, #101927 65%);
+    }
+    .seal-head {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 12px;
+    }
+    .seal-headline {
+      font-size: 62px;
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      color: #f3ebdd;
+    }
+    .seal-verified {
+      color: #34d399;
+    }
+    .seal-sub {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 600;
+      color: #c49a62;
+    }
+    .seal-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 40px;
+      width: 100%;
+    }
+    .seal-desktop {
+      width: 980px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid rgba(52, 211, 153, 0.55);
+      box-shadow: 0 28px 72px rgba(4, 8, 15, 0.8);
+      background: #162235;
+    }
+    .seal-desktop img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .seal-phone {
+      width: 300px;
+      padding: 10px;
+      border-radius: 34px;
+      background: #0b111c;
+      border: 2px solid #c49a62;
+      box-shadow: 0 28px 64px rgba(4, 8, 15, 0.82);
+    }
+    .seal-phone img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 26px;
+    }
+  </style>
+
+  <div id="root" data-composition-id="seal-integrity" data-width="1920" data-height="1080">
+    <div id="seal-clip" class="clip" data-start="0" data-duration="2.65">
+      <div id="seal-stage" class="seal-stage">
+        <div id="seal-head" class="seal-head">
+          <h2 id="seal-title" class="seal-headline">
+            SHA-256 verified. <span class="seal-verified">Every snapshot.</span>
+          </h2>
+          <div id="seal-sub" class="seal-sub">
+            2 Verified Snapshots &bull; Per-Item Chunk Hashes &bull; Zero Tampering
+          </div>
+        </div>
+        <div id="seal-row" class="seal-row">
+          <div id="seal-desktop-card" class="seal-desktop">
+            <img src="assets/screenshots/desktop-snapshots.png" alt="Verified Snapshots & SHA-256 Manifest" />
+          </div>
+          <div id="seal-phone-card" class="seal-phone">
+            <img src="assets/screenshots/android-transfer.png" alt="Pixel 3a XL Transfer Completed with SHA-256 Verification" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    tl.fromTo(
+      "#seal-stage",
+      { scale: 0.98 },
+      { scale: 1, duration: 0.36, ease: "power4.out" },
+      0.0
+    );
+
+    tl.fromTo(
+      "#seal-desktop-card",
+      { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.44, ease: "expo.out" },
+      0.08
+    );
+
+    tl.fromTo(
+      "#seal-phone-card",
+      { opacity: 0, y: 36 },
+      { opacity: 1, y: 0, duration: 0.44, ease: "expo.out" },
+      0.16
+    );
+
+    // Beat hit at ~1.06s local (global 17.91s, rms=0.84): emerald integrity lock emphasizes
+    tl.fromTo(
+      "#seal-desktop-card",
+      { boxShadow: "0 28px 72px rgba(4, 8, 15, 0.8)" },
+      { boxShadow: "0 30px 84px rgba(52, 211, 153, 0.36)", scale: 1.015, duration: 0.36, ease: "power3.out", immediateRender: false },
+      1.02
+    );
+
+    tl.fromTo(
+      "#seal-stage",
+      { opacity: 1 },
+      { opacity: 0, duration: 0.28, ease: "power2.in", immediateRender: false },
+      2.32
+    );
+
+    window.__timelines["seal-integrity"] = tl;
+  </script>
+</template>

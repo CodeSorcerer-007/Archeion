@@ -1,0 +1,156 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #f3ebdd;
+      font-family: "Inter", sans-serif;
+      color: #101927;
+    }
+    .pixel-stage {
+      position: absolute;
+      inset: 0;
+      padding: 108px 150px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 64px;
+      background: radial-gradient(circle at 70% 50%, #f8f2e7 0%, #ede2cf 100%);
+    }
+    .pixel-copy {
+      flex: 0 0 640px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      padding-left: 24px;
+    }
+    .pixel-kicker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #7a5323;
+      text-transform: uppercase;
+    }
+    .pixel-headline {
+      font-size: 72px;
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.028em;
+      color: #101927;
+    }
+    .pixel-brass-ink {
+      color: #7a5323;
+    }
+    .pixel-sub {
+      font-size: 32px;
+      font-weight: 500;
+      line-height: 1.42;
+      color: #243247;
+      max-width: 600px;
+    }
+    .pixel-gallery {
+      position: relative;
+      flex: 1;
+      height: 820px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 40px;
+    }
+    .phone-chassis {
+      width: 345px;
+      padding: 12px;
+      border-radius: 38px;
+      background: #101927;
+      border: 2px solid #2b3a50;
+      box-shadow: 0 28px 64px rgba(16, 25, 39, 0.28);
+    }
+    .phone-chassis.primary-focus {
+      border-color: #9e733b;
+      box-shadow: 0 32px 72px rgba(16, 25, 39, 0.34);
+    }
+    .phone-chassis img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 28px;
+    }
+  </style>
+
+  <div id="root" data-composition-id="pixel-bridge" data-width="1920" data-height="1080">
+    <div id="pixel-clip" class="clip" data-start="0" data-duration="4.2">
+      <div id="pixel-stage" class="pixel-stage">
+        <div id="pixel-copy" class="pixel-copy">
+          <div id="pixel-kicker" class="pixel-kicker">Pixel 3a XL · Android 12</div>
+          <h2 id="pixel-title" class="pixel-headline">
+            No root. <span class="pixel-brass-ink">Zero telemetry.</span>
+          </h2>
+          <p id="pixel-sub" class="pixel-sub">
+            USB ADB &amp; 6-digit PIN LAN pairing with API-aware non-root audit.
+          </p>
+        </div>
+
+        <div id="pixel-gallery" class="pixel-gallery">
+          <div id="phone-cap" class="phone-chassis">
+            <img src="assets/screenshots/android-capabilities.png" alt="ARCHEION Capability & Storage Audit on Pixel 3a XL" />
+          </div>
+          <div id="phone-perm" class="phone-chassis primary-focus">
+            <img src="assets/screenshots/android-permissions.png" alt="ARCHEION Permission Access on Pixel 3a XL" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    // Light stage enters crisply from right wipe
+    tl.fromTo(
+      "#pixel-stage",
+      { x: 64 },
+      { x: 0, duration: 0.42, ease: "power4.out" },
+      0.0
+    );
+
+    tl.fromTo(
+      "#phone-cap",
+      { opacity: 0, y: 34 },
+      { opacity: 1, y: 0, duration: 0.34, ease: "expo.out" },
+      0.04
+    );
+
+    tl.fromTo(
+      "#phone-perm",
+      { opacity: 0, y: 42 },
+      { opacity: 1, y: -12, duration: 0.36, ease: "expo.out" },
+      0.08
+    );
+
+    // Beat cue at ~2.10s local (t=5.80s global, rms=0.92): focus shift on Permission Grant screen
+    tl.fromTo(
+      "#phone-perm",
+      { y: -12, scale: 1.0 },
+      { y: -26, scale: 1.03, duration: 0.42, ease: "power3.out", immediateRender: false },
+      2.06
+    );
+    tl.fromTo(
+      "#phone-cap",
+      { y: 0, scale: 1.0 },
+      { y: 10, scale: 0.98, duration: 0.42, ease: "power3.out", immediateRender: false },
+      2.06
+    );
+
+    // Smooth exit into Deep Ink desktop capture stage
+    tl.fromTo(
+      "#pixel-stage",
+      { opacity: 1, scale: 1.0 },
+      { opacity: 0, scale: 0.97, duration: 0.3, ease: "power3.in", immediateRender: false },
+      3.84
+    );
+
+    window.__timelines["pixel-bridge"] = tl;
+  </script>
+</template>

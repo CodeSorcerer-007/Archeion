@@ -1,0 +1,161 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #101927;
+      font-family: "Inter", sans-serif;
+      color: #f3ebdd;
+    }
+    .hook-stage {
+      position: absolute;
+      inset: 0;
+      padding: 108px 140px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 56px;
+      background: radial-gradient(circle at 74% 48%, rgba(196, 154, 98, 0.14) 0%, #101927 64%);
+    }
+    .hook-copy {
+      flex: 0 0 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      padding-left: 24px;
+    }
+    .hook-kicker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #c49a62;
+      text-transform: uppercase;
+    }
+    .hook-headline {
+      font-size: 76px;
+      font-weight: 800;
+      line-height: 1.06;
+      letter-spacing: -0.028em;
+      color: #f3ebdd;
+    }
+    .hook-accent {
+      color: #c49a62;
+    }
+    .hook-sub {
+      font-size: 32px;
+      font-weight: 500;
+      line-height: 1.4;
+      color: #d8d1c5;
+      max-width: 620px;
+    }
+    .hook-devices {
+      position: relative;
+      flex: 1;
+      height: 760px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    .hook-desktop-wrap {
+      width: 790px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid rgba(196, 154, 98, 0.36);
+      box-shadow: 0 28px 72px rgba(4, 8, 15, 0.72);
+      background: #162235;
+      margin-right: 120px;
+    }
+    .hook-desktop-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .hook-phone-wrap {
+      position: absolute;
+      right: 0;
+      bottom: 24px;
+      width: 310px;
+      padding: 12px;
+      border-radius: 36px;
+      background: #0b111c;
+      border: 2px solid #c49a62;
+      box-shadow: 0 30px 70px rgba(3, 6, 12, 0.85);
+    }
+    .hook-phone-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 26px;
+    }
+  </style>
+
+  <div id="root" data-composition-id="hook" data-width="1920" data-height="1080">
+    <div id="hook-clip" class="clip" data-start="0" data-duration="3.7">
+      <div id="hook-stage" class="hook-stage">
+        <div id="hook-copy" class="hook-copy">
+          <div id="hook-kicker" class="hook-kicker">Pixel 3a XL + WinUI 3</div>
+          <h1 id="hook-title" class="hook-headline">
+            Stop renting your own <span class="hook-accent">memories.</span>
+          </h1>
+          <p id="hook-sub" class="hook-sub">
+            Local-first Android preservation. Zero cloud.
+          </p>
+        </div>
+        <div id="hook-devices" class="hook-devices" data-layout-allow-overflow="true">
+          <div id="hook-desktop-card" class="hook-desktop-wrap">
+            <img src="assets/screenshots/desktop-overview.png" alt="ARCHEION Desktop Vault Overview" />
+          </div>
+          <div id="hook-phone-card" class="hook-phone-wrap">
+            <img src="assets/screenshots/android-dashboard.png" alt="ARCHEION Android Companion on Pixel 3a XL" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    // Frame 0 is already settled & fully visible; sub-kicker reveals crisply
+    tl.fromTo(
+      "#hook-kicker",
+      { opacity: 0.72, y: 10 },
+      { opacity: 1, y: 0, duration: 0.45, ease: "power4.out" },
+      0.0
+    );
+
+    // Subtle desktop framing settle without scaling body copy
+    tl.fromTo(
+      "#hook-desktop-card",
+      { scale: 1.0, x: 0 },
+      { scale: 1.015, x: -12, duration: 1.5, ease: "power2.out" },
+      0.1
+    );
+
+    // Beat hit at 1.60s (bass = 0.84): phone hardware elevates cleanly with warm brass presence
+    tl.fromTo(
+      "#hook-phone-card",
+      { y: 0, scale: 1.0, boxShadow: "0 30px 70px rgba(3, 6, 12, 0.85)" },
+      { y: -18, scale: 1.04, boxShadow: "0 36px 84px rgba(196, 154, 98, 0.34)", duration: 0.45, ease: "power4.out" },
+      1.56
+    );
+    tl.fromTo(
+      "#hook-phone-card",
+      { y: -18, scale: 1.04 },
+      { y: -12, scale: 1.025, duration: 1.1, ease: "power2.inOut", immediateRender: false },
+      2.05
+    );
+
+    // Clean exit wipe into Architectural Ivory scene
+    tl.fromTo(
+      "#hook-stage",
+      { opacity: 1, x: 0 },
+      { opacity: 0, x: -48, duration: 0.32, ease: "power3.in" },
+      3.32
+    );
+
+    window.__timelines["hook"] = tl;
+  </script>
+</template>

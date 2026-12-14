@@ -1,0 +1,103 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #101927;
+      font-family: "Inter", sans-serif;
+      color: #f3ebdd;
+    }
+    .end-stage {
+      position: absolute;
+      inset: 0;
+      padding: 108px 180px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 34px;
+      background: radial-gradient(circle at 50% 42%, rgba(196, 154, 98, 0.16) 0%, #101927 64%);
+    }
+    .end-wordmark-box {
+      width: 680px;
+      overflow: hidden;
+    }
+    .end-wordmark-box img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .end-rule {
+      width: 420px;
+      height: 3px;
+      background: #c49a62;
+    }
+    .end-claim {
+      font-size: 48px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: #f3ebdd;
+    }
+    .end-cta {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 30px;
+      font-weight: 600;
+      color: #101927;
+      background: #c49a62;
+      padding: 18px 40px;
+      border-radius: 12px;
+      letter-spacing: 0.02em;
+    }
+  </style>
+
+  <div id="root" data-composition-id="endcard" data-width="1920" data-height="1080">
+    <div id="end-clip" class="clip" data-start="0" data-duration="2.5">
+      <div id="end-stage" class="end-stage">
+        <div id="end-wordmark" class="end-wordmark-box">
+          <img src="assets/branding/archeion-wordmark-dark-transparent-1800.png" alt="ARCHEION Official Wordmark" />
+        </div>
+        <div id="end-rule" class="end-rule" data-layout-ignore="true"></div>
+        <div id="end-claim" class="end-claim">Own your hardware history.</div>
+        <div id="end-cta" class="end-cta">github.com/CodeSorcerer-007/Archeion &bull; v1.0.0</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    // Performative wipe-reveal of the official wordmark lockup (~35% frame width)
+    tl.fromTo(
+      "#end-wordmark",
+      { clipPath: "inset(0 100% 0 0)", opacity: 0.85 },
+      { clipPath: "inset(0 0% 0 0)", opacity: 1, duration: 0.48, ease: "power4.out" },
+      0.04
+    );
+
+    tl.fromTo(
+      "#end-rule",
+      { scaleX: 0 },
+      { scaleX: 1, duration: 0.38, ease: "power3.out" },
+      0.22
+    );
+
+    tl.fromTo(
+      "#end-claim",
+      { opacity: 0, y: 14 },
+      { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" },
+      0.32
+    );
+
+    // CTA lands crisp and holds ~2.0s cleanly through end of 22s timeline
+    tl.fromTo(
+      "#end-cta",
+      { opacity: 0, y: 12, scale: 0.96 },
+      { opacity: 1, y: 0, scale: 1, duration: 0.38, ease: "expo.out" },
+      0.45
+    );
+
+    window.__timelines["endcard"] = tl;
+  </script>
+</template>

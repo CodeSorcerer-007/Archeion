@@ -17,7 +17,7 @@
    - Alternatively, you can unlock an existing vault using either your password or your recovery key, or lock it anytime from **Lock Vault**.
 
 2. **Connect & Pair Your Android Device (`Devices & Discovery`):**
-   - **USB ADB (Recommended):** Enable USB Debugging on Android, install and open **ARCHEION Companion**, connect via USB, and click **Scan USB & mDNS** (plus **ADB Forward 8742** or **Install / Launch Companion** if needed).
+   - **USB ADB (Recommended):** Enable USB Debugging on Android, install [`releases/archeion-companion-v1.0.0-release.apk`](../releases/archeion-companion-v1.0.0-release.apk) (`adb install -r releases\archeion-companion-v1.0.0-release.apk`), open **ARCHEION Companion**, connect via USB, and click **Scan USB & mDNS** (plus **ADB Forward 8742** or **Install / Launch Companion** if needed).
    - **Wi-Fi LAN Mode:** Enter the Wi-Fi IP displayed on the Companion **Home** card (`e.g., 192.168.x.x`), click **Probe LAN**, tap **Generate 6-Digit Pairing PIN** on your phone, enter the 6 digits on Windows, and click **Pair Device**.
    - Click **Register & Audit Selected** to save the hardware profile and inspect live non-root permissions for every category.
 

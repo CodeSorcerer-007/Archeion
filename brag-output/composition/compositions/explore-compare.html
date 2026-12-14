@@ -1,0 +1,142 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #101927;
+      font-family: "Inter", sans-serif;
+      color: #f3ebdd;
+    }
+    .ec-stage {
+      position: absolute;
+      inset: 0;
+      padding: 108px 130px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 48px;
+      background: radial-gradient(circle at 30% 50%, rgba(196, 154, 98, 0.1) 0%, #101927 65%);
+    }
+    .ec-copy {
+      flex: 0 0 550px;
+      display: flex;
+      flex-direction: column;
+      gap: 26px;
+      padding-left: 32px;
+    }
+    .ec-kicker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #c49a62;
+      text-transform: uppercase;
+    }
+    .ec-headline {
+      font-size: 62px;
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      color: #f3ebdd;
+    }
+    .ec-accent {
+      color: #c49a62;
+    }
+    .ec-sub {
+      font-size: 29px;
+      font-weight: 500;
+      line-height: 1.44;
+      color: #d8d1c5;
+    }
+    .ec-screens {
+      position: relative;
+      flex: 1;
+      height: 760px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    .ec-window {
+      position: absolute;
+      right: 0;
+      width: 970px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid rgba(196, 154, 98, 0.36);
+      box-shadow: 0 28px 72px rgba(4, 8, 15, 0.78);
+      background: #162235;
+    }
+    .ec-window img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+  </style>
+
+  <div id="root" data-composition-id="explore-compare" data-width="1920" data-height="1080">
+    <div id="ec-clip" class="clip" data-start="0" data-duration="4.2">
+      <div id="ec-stage" class="ec-stage">
+        <div id="ec-copy" class="ec-copy">
+          <div id="ec-kicker" class="ec-kicker">Offline Provenance</div>
+          <h2 id="ec-title" class="ec-headline">
+            Inspect, compare &amp; restore <span class="ec-accent">offline.</span>
+          </h2>
+          <p id="ec-sub" class="ec-sub">
+            SHA-256 snapshot diffs, JSON provenance preview &amp; conflict-safe restore.
+          </p>
+        </div>
+
+        <div id="ec-screens" class="ec-screens">
+          <div id="ec-win-explorer" class="ec-window">
+            <img src="assets/screenshots/desktop-explorer.png" alt="Offline Backup Explorer with SHA-256 provenance" />
+          </div>
+          <div id="ec-win-compare" class="ec-window">
+            <img src="assets/screenshots/desktop-compare.png" alt="Byte-level Snapshot Compare View" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    tl.fromTo(
+      "#ec-stage",
+      { x: 40 },
+      { x: 0, duration: 0.4, ease: "power4.out" },
+      0.0
+    );
+
+    tl.fromTo(
+      "#ec-win-explorer",
+      { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.48, ease: "expo.out" },
+      0.08
+    );
+
+    // Beat switch at 1.68s local so by scene midpoint 2.10s Compare Snapshots is settled cleanly
+    tl.fromTo(
+      "#ec-win-explorer",
+      { opacity: 1, x: 0 },
+      { opacity: 0, x: -30, duration: 0.28, ease: "power2.in", immediateRender: false },
+      1.66
+    );
+    tl.fromTo(
+      "#ec-win-compare",
+      { opacity: 0, x: 36, scale: 0.98 },
+      { opacity: 1, x: 0, scale: 1.01, duration: 0.4, ease: "expo.out" },
+      1.72
+    );
+
+    tl.fromTo(
+      "#ec-stage",
+      { opacity: 1, y: 0 },
+      { opacity: 0, y: -24, duration: 0.3, ease: "power3.in", immediateRender: false },
+      3.84
+    );
+
+    window.__timelines["explore-compare"] = tl;
+  </script>
+</template>

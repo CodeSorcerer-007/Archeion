@@ -9,10 +9,55 @@
 # ARCHEION — Personal Android Backup, Preservation & Recovery System
 
 <p align="center">
-  <img src="assets/archeion.gif" alt="ARCHEION 20s Showcase" width="100%" />
+  <img src="assets/archeion.gif" alt="ARCHEION Hardware & Desktop Showcase" width="100%" />
 </p>
 
 ARCHEION is a free, local-first, private Windows WinUI 3 desktop application and native Android Jetpack Compose companion designed to preserve, verify, explore, compare, and restore your Android data without cloud lock-in, accounts, telemetry, or root access.
+
+## Android Release APK (Prebuilt & Signed)
+- **Download / Install:** [`releases/archeion-companion-v1.0.0-release.apk`](releases/archeion-companion-v1.0.0-release.apk) (`v1.0.0`, `minSdk 26` / Android 8.0 through Android 15 `targetSdk 35`)
+  ```powershell
+  adb install -r releases\archeion-companion-v1.0.0-release.apk
+  ```
+
+## Screenshots — Google Pixel 3a XL (Android 12) Companion
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="assets/screenshots/android-dashboard.png" alt="Companion Dashboard" width="230" /><br /><sub><b>Dashboard &amp; LAN PIN Pairing</b></sub></td>
+    <td align="center" width="33%"><img src="assets/screenshots/android-capabilities.png" alt="Capabilities &amp; Storage Audit" width="230" /><br /><sub><b>Non-Root Capability Audit</b></sub></td>
+    <td align="center" width="33%"><img src="assets/screenshots/android-permissions.png" alt="Permission Access" width="230" /><br /><sub><b>API-Aware Permission Ledger</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="assets/screenshots/android-transfer.png" alt="Live Transfer Session" width="230" /><br /><sub><b>Live Bridge Transfer &amp; Hash Log</b></sub></td>
+    <td align="center" width="33%"><img src="assets/screenshots/android-export.png" alt="Local Export &amp; SAF" width="230" /><br /><sub><b>SAF Folders, Export &amp; Restore</b></sub></td>
+    <td align="center" width="33%"><img src="assets/screenshots/android-launcher.png" alt="Pixel Launcher Adaptive Icon" width="230" /><br /><sub><b>Pixel Launcher Adaptive Icon</b></sub></td>
+  </tr>
+</table>
+
+## Screenshots — Windows 11 Desktop Vault (`Archeion.App`)
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="assets/screenshots/desktop-overview.png" alt="Vault Overview" width="100%" /><br /><sub><b>Overview — Encrypted AES-256-GCM Vault &amp; CAS Savings</b></sub></td>
+    <td align="center" width="50%"><img src="assets/screenshots/desktop-devices.png" alt="Devices &amp; Discovery" width="100%" /><br /><sub><b>Devices &amp; Discovery — USB ADB + mDNS / LAN Pairing</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="assets/screenshots/desktop-backup.png" alt="Backup Studio" width="100%" /><br /><sub><b>Backup Studio — Verified Category &amp; Stream Execution</b></sub></td>
+    <td align="center" width="50%"><img src="assets/screenshots/desktop-snapshots.png" alt="Backups &amp; Snapshots" width="100%" /><br /><sub><b>Backups &amp; Snapshots — SHA-256 Verification &amp; Portable Bundles</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="assets/screenshots/desktop-explorer.png" alt="Offline Backup Explorer" width="100%" /><br /><sub><b>Offline Backup Explorer — SHA-256 Provenance &amp; Preview</b></sub></td>
+    <td align="center" width="50%"><img src="assets/screenshots/desktop-compare.png" alt="Compare Snapshots" width="100%" /><br /><sub><b>Compare Snapshots — Byte-Level Snapshot Diffs</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="assets/screenshots/desktop-restore.png" alt="Restore &amp; Migration" width="100%" /><br /><sub><b>Restore &amp; Migration — Conflict Preview &amp; Recovery</b></sub></td>
+    <td align="center" width="50%"><img src="assets/screenshots/desktop-diagnostics.png" alt="Activity &amp; Diagnostics" width="100%" /><br /><sub><b>Activity &amp; Diagnostics — Full CAS Integrity &amp; Reachability Scan</b></sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="assets/screenshots/desktop-settings.png" alt="Settings &amp; About ARCHEION" width="66%" /><br />
+  <sub><b>Settings — Retention Policy, ADB Path, Theme &amp; Wordmark Lockup</b></sub>
+</p>
 
 ## Key Capabilities
 - **Local-First & Private:** All snapshots, SHA-256 content-addressable objects, and SQLite metadata stay strictly on your local Windows drive or external SSD. Zero cloud, zero accounts, zero telemetry.

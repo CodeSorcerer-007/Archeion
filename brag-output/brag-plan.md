@@ -1,87 +1,53 @@
-# Brag Plan: ARCHEION
+# ARCHEION — Launch & Hardware Verification Video Plan (`/brag`)
 
-## What is this app?
-ARCHEION is an offline-first, private sovereign personal Android preservation, hardware snapshot & forensic recovery system with a modern WinUI 3 desktop engine and native Android 16 companion.
+## Core One-Thing & Thesis
+- **What ARCHEION does:** Private, local-first Android preservation & recovery engine connecting Windows Desktop (`Archeion.App`) and non-root Android phones (`org.archeion.companion`) over USB ADB and PIN-paired LAN into an encrypted, content-addressable SHA-256 vault.
+- **One thing viewers remember:** Stop renting your own memories — back up your Android device cleanly to your own encrypted drive with bit-exact proof.
+- **Tone:** `polished` — confident, architectural restraint, grounded strictly in real Pixel 3a XL and WinUI 3 Desktop captures (zero cloud claims, zero hype buzzwords, zero fake UI mockups).
+- **Duration & Format:** `22.0s` (`660 frames @ 30 fps`), `1920x1080`, stereo mix (`44.1 kHz`).
 
-## The angle
-Your phone holds your life, but cloud providers treat your data like a rented tenant. ARCHEION delivers complete digital sovereignty: zero cloud, zero telemetry, zero root required, backed by AES-256-GCM authenticated encryption and content-addressable SHA-256 object storage.
+## Visual Identity (Official Brand Spec)
+- **Primary Dark Canvas (Vault World):** Deep Ink `#101927` (`rgba(22, 34, 53, 0.96)` surfaces)
+- **Secondary Light Canvas (Device Hardware World):** Architectural Ivory `#F3EBDD` (Ink `#101927` / `#243247`)
+- **Primary Accent:** Antique Brass `#C49A62` (rationed to focal emphasis, progress beams, arch rungs, and CTAs)
+- **Verification Accent:** Emerald `#34D399` (strictly for verified integrity checks)
+- **Typography:** `Inter` (`700`/`800`/`900` headings `60px–78px`; `500`/`600` body `>= 28px`) paired with `JetBrains Mono` (`28px` provenance/hashes)
 
-## Hook (first 2-3 seconds)
-A stark warning against cloud lock-in: "YOUR PHONE DOESN'T BELONG TO THE CLOUD." Deep cyber-obsidian background flashes with a cyan radar sweep and the glowing sovereign vault crest.
+## Real Screenshots & Brand Media Used
+- **Brand Assets:** `assets/branding/archeion-wordmark-dark-transparent-1800.png`, `assets/branding/archeion-mark-1024.png`
+- **Google Pixel 3a XL (`117AXS00JZG`, Android 12 API 32):**
+  - `assets/screenshots/android-dashboard.png` (Listening Bridge, `127.0.0.1:8742` USB + Wi-Fi LAN PIN Pairing)
+  - `assets/screenshots/android-capabilities.png` (Truthful non-root capability audit)
+  - `assets/screenshots/android-permissions.png` (`All Runtime Permissions Granted — API 32`)
+  - `assets/screenshots/android-transfer.png` (`COMPLETED SUCCESSFULLY`, SHA-256 chunk verification)
+- **Windows WinUI 3 Desktop (`Archeion.App` x64 Dark Mica):**
+  - `assets/screenshots/desktop-overview.png` (`74.10 MB -> 37.05 MB Vault · 50.0% saved`)
+  - `assets/screenshots/desktop-devices.png` (`bonito Pixel_3a_XL · Companion Bridge Ready`)
+  - `assets/screenshots/desktop-backup.png` (`Backup Completed: 6 item(s), verification: Verified`)
+  - `assets/screenshots/desktop-explorer.png` (`DeviceIdentity/device_identity.json` SHA-256 provenance & preview)
+  - `assets/screenshots/desktop-compare.png` (`Removed: 4 (73.89 MB) · Unchanged: 2` byte-level diff)
+  - `assets/screenshots/desktop-diagnostics.png` (`Total Checked: 6 · Intact: 6 · Corrupted: 0 · Missing: 0`)
 
-## Key moments (the middle)
-- **Scene 1 (0.0s - 3.5s): The Hook & Awakening**
-  "YOUR PHONE DOESN'T BELONG TO THE CLOUD." Fast cybernetic grid illumination, radar sweep, and transition to ARCHEION Sovereign Engine.
-- **Scene 2 (3.5s - 7.5s): Truthful Device Discovery**
-  Android 16 Companion live connection: mDNS LAN / USB zero-config handshake over port 8742. Real-time storage audit across Photos, Contacts (RFC 6350), Calendars (RFC 5545), and App Catalogs.
-- **Scene 3 (7.5s - 12.0s): High-Throughput Framed Streaming**
-  Native 16-byte Big-Endian protocol streaming with sequence ACKs, live throughput telemetry (48.2 MB/s), and real-time block streaming into the staging cache.
-- **Scene 4 (12.0s - 16.5s): Immutable Cryptographic Sealing**
-  Content-Addressable Object Store commits immutable blocks. SHA-256 cryptographic verification pass (`100% BIT-EXACT`) and Argon2id + AES-256-GCM sovereign encryption lock.
-- **Scene 5 (16.5s - 20.0s): Outro & Sovereign Command**
-  "ARCHEION. TOTAL DIGITAL PRESERVATION." Fully offline, sovereign, and verified. GitHub repository call to action: `CodeSorcerer-007/Archeion`.
+## Scene Storyboard (6 Scenes · 22.0s · Locked to 114.84 BPM Music Cues)
+1. **`0.00s – 3.70s` (`hook`, World: Deep Ink `#101927`, strong cue `1.60s`)**
+   - Frame 0 starts fully settled and readable (zero fade-from-black): real `desktop-overview.png` + `android-dashboard.png` side-by-side beside `"Stop renting your own memories."` and `"Local-first Android preservation. Zero cloud."`.
+   - At `1.60s` (bass peak `0.84`), the Pixel 3a XL frame elevates smoothly to lead directly into Scene 2.
+2. **`3.70s – 7.90s` (`pixel-bridge`, World: Architectural Ivory `#F3EBDD`, strong cues `3.70s`, `5.80s`)**
+   - Full-bleed Architectural Ivory world matching the Material 3 Android Companion theme.
+   - Left column: `"No root. Zero telemetry."` + `"USB ADB & 6-digit PIN LAN pairing on Pixel 3a XL."`.
+   - Right stage: `android-capabilities.png` slides cleanly in at `3.75s`, then transitions cleanly to `android-permissions.png` (`All Runtime Permissions Granted`) paired with `android-dashboard.png` at `5.80s`.
+3. **`7.90s – 12.65s` (`desktop-capture`, World: Deep Ink `#101927`, strong cues `7.90s`, `9.50s`)**
+   - Wipe back into the Deep Ink desktop vault: `"Stream every byte with proof."` + `"Chunked AES-256-GCM · SHA-256 deduplicated CAS"`.
+   - Right stage (`60%` frame width): `desktop-devices.png` -> slides at `9.50s` to `desktop-backup.png` + real deduplication callout (`74.10 MB -> 37.05 MB`).
+4. **`12.65s – 16.85s` (`explore-compare`, World: Deep Ink `#101927`, strong cue `12.65s`, beat `14.76s`)**
+   - Real offline inspection & diffing: `"Inspect, compare & restore offline."`
+   - Wide WinUI stage switches cleanly from `desktop-explorer.png` (`device_identity.json` SHA-256 provenance) at `12.65s` to `desktop-compare.png` (byte-level snapshot diff) at `14.76s`.
+5. **`16.85s – 19.50s` (`seal-integrity`, World: Deep Ink `#101927`, strong cue `17.91s`)**
+   - Verification proof before closing: `"SHA-256 verified. Every snapshot."` paired with `desktop-snapshots.png` (`Verification: Verified · Manifest Object`) and `android-transfer.png` (`Per-item SHA-256 chunk hashes verified`).
+6. **`19.50s – 22.00s` (`endcard`, World: Deep Ink `#101927`, cue `21.07s`)**
+   - Official Ivory/Brass ARCHEION wordmark lockup wipes cleanly in at center (`archeion-wordmark-dark-transparent-1800.png`), followed by `"Own your hardware history."` and `github.com/CodeSorcerer-007/Archeion · v1.0.0`, holding cleanly through music fade-out.
 
-## Outro / punchline
-"TOTAL DIGITAL PRESERVATION. ZERO CLOUD. FOREVER YOURS."
-
-## User flow worth showing
-1. **Entry:** Android 16 Companion auto-discovers Windows host via mDNS `_archeion._tcp.` on LAN / USB port 8742.
-2. **Key Action:** Live audit streaming contacts, media, and packages via 16-byte Big-Endian framing with sequence acknowledgments.
-3. **Result:** Immutable snapshot sealed into encrypted local repository with verified SHA-256 integrity hash.
-
-## Tone
-- Preset: `cinematic`
-- Creative direction: "Sovereign cyber-vault product launch"
-- Interpretation: Confident, atmospheric, high-contrast visual hierarchy, razor-sharp typography, deliberate rhythmic pacing with high information density and zero fluff.
-
-## Format: landscape — 1920x1080
-## Duration: 20 seconds
-
-## Visual identity (from the project)
-- Background: `#080C14` (Deep sovereign obsidian)
-- Secondary Surface: `#0F172A` / `#1E293B`
-- Primary Accent: `#00E5FF` (Cyber cyan)
-- Secondary Accent: `#3B82F6` (Electric cobalt blue)
-- Integrity Success: `#10B981` (Cryptographic emerald)
-- Text Primary: `#F8FAFC`
-- Text Muted: `#94A3B8`
-- Display font: `system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`
-- Monospace font: `'SF Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace`
-- Strongest visual elements: Framed protocol stream telemetry cards, truthful capability chips, SHA-256 hash stamp, cybernetic border glows.
-
-## Share copy (draft)
-Stop renting your own memories. ARCHEION is sovereign, offline-first personal Android data preservation with zero cloud, authenticated encryption, and bit-exact recovery.
-
-## Audio direction
-- Role: Cinematic tech pulse bed
-- Music: `happy-beats-business-moves-vol-11-by-ende-dot-app.mp3`
-- SFX posture: Restrained, sharp UI clicks, digital sweep, and vault lock stamp.
-- Audio-coupled moments: Protocol packet counters, SHA-256 verification seal, and final logo reveal.
-
-## Storyboard
-
-### Scene 1 — The Hook (0.0s - 3.5s)
-- **Visual:** Stark obsidian expanse with animated cyber grid lines. Glowing bold title: "YOUR DATA DOES NOT BELONG TO THE CLOUD."
-- **Action:** Dramatic flash transitions into the glowing cyan ARCHEION crest with subtitle: "ARCHEION // Sovereign Preservation Engine".
-- **Duration:** 3.5s
-
-### Scene 2 — Companion Discovery & Audit (3.5s - 7.5s)
-- **Visual:** Dual-pane interface mockup: Android 16 Companion + Windows Desktop Engine.
-- **Action:** Zero-config mDNS connection verified (`_archeion._tcp. :8742`). Live capability matrix lights up (RFC 6350 Contacts, RFC 5545 Calendars, MediaStore, APK Catalog).
-- **Duration:** 4.0s
-
-### Scene 3 — High-Speed Framed Streaming (7.5s - 12.0s)
-- **Visual:** Live transfer dashboard showing 16-byte Big-Endian protocol packet counter, chunk progress bar (0% -> 100%), and streaming speed telemetry.
-- **Action:** Packets flow smoothly with sequence ACKs; live speed indicator hits 48.5 MB/s with clean real-time status updates.
-- **Duration:** 4.5s
-
-### Scene 4 — Cryptographic Sealing & Vault Commit (12.0s - 16.5s)
-- **Visual:** Content-Addressable Object Store view.
-- **Action:** SHA-256 hash computed (`sha256:e3b0c442...`), integrity verification badge flashes emerald: `100% BIT-EXACT VERIFIED`. AES-256-GCM vault lock secures the snapshot.
-- **Duration:** 4.5s
-
-### Scene 5 — Outro & Sovereignty (16.5s - 20.0s)
-- **Visual:** Bold hero title: "ARCHEION".
-- **Action:** Badges: "100% LOCAL-FIRST" • "ZERO TELEMETRY" • "AUTHENTICATED ENCRYPTION".
-- **Footer:** `github.com/CodeSorcerer-007/Archeion`
-- **Duration:** 3.5s
+## Audio Plan
+- **Music Bed:** `assets/music/track.mp3` (Sascha Ende, *Happy Beats / Business Moves Vol. 11*, CC BY 4.0, `114.84 BPM`), `data-volume="0.34"`, `0.4s` fade-in, `1.5s` fade-out.
+- **Audio-Reactive Treatment:** Pre-extracted `audio-data.json` bass peaks drive subtle border/card presence & warm Brass shadow breathing on beat peaks — zero waveforms or equalizer graphics.
+- **SFX (Kenney CC0, non-overlapping tracks `11..19`):** `impactSoft_medium_001.ogg` (`1.58s`), `card-slide-1.ogg` (`3.72s`), `click_003.ogg` (`5.78s`), `impactSoft_medium_002.ogg` (`7.90s`), `card-place-1.ogg` (`9.48s`), `drop_001.ogg` (`12.65s`), `click_003.ogg` (`14.75s`), `bong_001.ogg` (`17.90s`), `impactBell_heavy_000.ogg` (`19.65s`).
